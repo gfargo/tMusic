@@ -1,3 +1,171 @@
-# tMusic
+# tMusic 🎶
+
+[![npm](https://img.shields.io/npm/v/@gfargo/tmusic)](https://www.npmjs.com/package/@gfargo/tmusic)
+[![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Start the tMusic terminal apps together, in time.
+
+`tmusic band` opens one tmux window with a pane for [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass), [tSynth](https://github.com/gfargo/tSynth) and [tFx](https://github.com/gfargo/tFx). Each app starts with `--sync`, so they all play on one beat, and each one sends its sound through tFx's reverb and echo.
+
+- **One command for a jam**: name the apps (`tmusic drums bass`) or a preset (`tmusic band`)
+- **In time**: the first app leads the beat, and the others wait for it and follow its tempo
+- **tFx in every jam**, in a narrow pane on the side or along the top, unless you say `--no-fx`
+- **A pane for each app** at least as big as the app needs, or a message saying how big a window the jam needs
+- **Installed or not**: each app runs its installed command, or the latest version through npx
+- **No tmux? No problem**: tmusic prints the command for each terminal, or opens a tab for each one in kitty, WezTerm, iTerm2 or macOS Terminal
+- **`tmusic again`** starts the last jam again, with its layout and flags
+
+## Install
+
+tMusic needs Node.js 22 or newer, and [tmux](https://github.com/tmux/tmux) to put the apps in one window (`brew install tmux` or `apt install tmux`). Without tmux it still works: see [Without tmux](#without-tmux).
+
+```bash
+npx @gfargo/tmusic band
+# or
+npm install --global @gfargo/tmusic
+tmusic band
+```
+
+The apps don't need installing first. One that isn't on your PATH runs with `npx -y @gfargo/<app>@latest`, and tmusic says which:
+
+```text
+$ tmusic band -- --tempo 110
+tmusic: tDrums, tBass, tSynth and tFx, on one beat
+  tDrums  installed (/usr/local/bin/tdrums), leads the beat at 110 BPM
+  tBass   installed (/usr/local/bin/tbass)
+  tSynth  not installed, runs with npx -y @gfargo/tsynth@latest
+  tFx     installed (/usr/local/bin/tfx)
+
+Started the tmux session tmusic: tFx along the top, the others side by side below it. The others wait for tDrums to start the beat.
+Ctrl+C in a pane quits that app, and the pane closes with it.
+To end the whole jam: tmusic stop, or tmux kill-session -t tmusic, or the tmux prefix (Ctrl+B unless you moved it) then & in its window.
+Prefix then D leaves the jam playing, and tmux attach -t tmusic comes back to it.
+```
+
+## Apps and presets
+
+Name apps by their short name (`drums`), their command (`tdrums`) or their package (`@gfargo/tdrums`), and mix them with presets: `tmusic beats bass`. An app named twice plays once. `tmusic list` shows them all.
+
+| App       | Runs                                               | Smallest pane |
+| --------- | -------------------------------------------------- | ------------- |
+| `drums`   | [tDrums](https://github.com/gfargo/tDrums)         | 44×18         |
+| `piano`   | [tPiano](https://github.com/gfargo/tPiano)         | 44×12         |
+| `bass`    | [tBass](https://github.com/gfargo/tBass)           | 46×20         |
+| `band`    | [tBand](https://github.com/gfargo/tBand)           | 56×18         |
+| `sampler` | [tSampler](https://github.com/gfargo/tSampler)     | 50×16         |
+| `synth`   | [tSynth](https://github.com/gfargo/tSynth)         | 40×18         |
+| `fx`      | [tFx](https://github.com/gfargo/tFx), in every jam | 56×18         |
+
+| Preset   | Apps                 | For                                                  |
+| -------- | -------------------- | ---------------------------------------------------- |
+| `band`   | drums + bass + synth | A whole band, one part in each app: beat, bass, lead |
+| `rhythm` | drums + bass         | A rhythm section to play over                        |
+| `keys`   | piano + synth        | Piano and synth, to loop one and play the other      |
+| `beats`  | drums + sampler      | A beat, and your own sounds to chop and play over it |
+| `live`   | band + piano         | tBand plays the backing, tPiano plays over it        |
+
+tFx joins each one unless you add `--no-fx`. The apps send to it on their own while it runs.
+
+## Playing in time
+
+Every app that has `--sync` gets it. The first one in the line-up leads the beat: the others wait in their panes (`Waiting for tDrums to start the beat...`) until it's up, so it's the leader that sets the tempo, and then they follow it. tSampler has no beat to share, so it starts at once and plays on its own clock.
+
+Flags after `--` go to every app, and the tempo goes to the leader alone, which hands it to the others:
+
+```bash
+tmusic band -- --tempo 110 --output sox
+# tdrums --sync --output sox --tempo 110
+# tbass --sync --output sox
+# ...
+```
+
+`tmusic band --tempo 110` does the same. An app stops on a flag it doesn't have, as each one does; its pane then shows why and stays open until you press `Enter`.
+
+## The window
+
+Inside tmux, the jam opens in a new window of the session you're in. Outside it, tmusic starts a session called `tmusic` and shows it in this terminal.
+
+tFx gets a strip as narrow as it can draw in, on the right or along the top, whichever leaves the other apps more room, and the others are tiled in the rest. `--fx-at side` or `--fx-at top` picks. Every pane is at least the size its app needs; when the window is too small for that, tmusic starts nothing and says how big it needs to be:
+
+```text
+This jam needs a window of at least 140×39, so every app has room to draw, and this one is 120×30. Try fewer apps, or --no-fx, or a bigger window (or a smaller font).
+```
+
+`--dry-run` shows where each app would go without starting anything:
+
+```text
+$ tmusic band --dry-run
+...
+Would open the tmux session tmusic (160×47): tFx along the top, the others side by side below it.
+  tDrums     53×28  at 0,19
+  tBass      53×28  at 54,19
+  tSynth     52×28  at 108,19
+  tFx       160×18  at 0,0
+```
+
+## Leaving
+
+- `Ctrl+C` in a pane quits that app, and its pane closes.
+- `tmusic stop` ends the whole jam: the `tmusic` session, or the window it opened in your own session.
+- `tmux kill-session -t tmusic` does the same by hand, and the tmux prefix (`Ctrl+B` unless you moved it) then `&` closes the jam's window.
+- Prefix then `D` leaves the jam playing in the background; `tmux attach -t tmusic` comes back to it.
+
+## Again
+
+`tmusic again` starts the last jam again: the same apps, where tFx went, the tempo and the flags after `--`. A flag typed with it wins over the one kept, so `tmusic again --no-tmux` prints the last jam's commands instead.
+
+The last jam is kept in `last-jam.json` in tmusic's config folder, the folder the other apps' settings use: `~/.config/tmusic` on Linux, `~/Library/Application Support/tmusic` on macOS and `%APPDATA%\tmusic` on Windows (or `$TSOUNDKIT_CONFIG_DIR/tmusic` when that is set).
+
+## Without tmux
+
+When tmux isn't installed, or with `--no-tmux`, tmusic prints the command for each terminal, leader first:
+
+```text
+$ tmusic beats --no-tmux
+...
+Run these, one per terminal:
+
+  1. tdrums --sync
+  2. tsampler
+  3. tfx --sync
+
+Start tDrums first and the others once it's playing: the first app started leads the beat, and the rest follow its tempo.
+iTerm2 can open them for you, each in a tab of its own: tmusic drums sampler --open
+Ctrl+C in each one quits that app.
+```
+
+In a terminal that can open tabs from the command line, `--open` does it for you, leader first:
+
+| Terminal       | How                                                  |
+| -------------- | ---------------------------------------------------- |
+| kitty          | `kitty @ launch` (needs `allow_remote_control` set)  |
+| WezTerm        | `wezterm cli spawn`                                  |
+| iTerm2         | osascript (macOS asks once to let it control iTerm2) |
+| macOS Terminal | osascript (opens a window for each app)              |
+
+## Options
+
+```text
+--tempo, -t     Tempo for the leader to start the beat at, 40-240
+--no-fx         Leave tFx out (it joins every jam otherwise)
+--fx-at         Where tFx goes: auto (default), side or top
+--no-tmux       Print one command per terminal instead of using tmux
+--open          Open each app in a tab of its own instead: kitty, WezTerm, iTerm2 or macOS Terminal
+--dry-run       Say what would start, and where, without starting it
+```
+
+`TMUSIC_TMUX_SOCKET` puts the jam on a tmux server of its own (`tmux -L <name>`), apart from your other sessions.
+
+## Development
+
+```bash
+yarn install
+yarn build
+yarn test   # the tmux tests run when tmux is installed, each on a server of its own
+yarn lint
+```
+
+## License
+
+MIT

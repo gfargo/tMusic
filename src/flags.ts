@@ -1,0 +1,39 @@
+import { FX_PLACES } from './layout.js'
+
+/**
+The command-line flags, as meow reads them. The yes/no ones have no
+default, so `tmusic again` can tell a flag typed now from one kept with
+the last jam.
+*/
+export const FLAGS = {
+  tempo: { type: 'number', shortFlag: 't' },
+  // `--no-fx` turns it off.
+  fx: { type: 'boolean' },
+  // `--no-tmux` turns it off.
+  tmux: { type: 'boolean' },
+  open: { type: 'boolean' },
+  fxAt: { type: 'string', choices: [...FX_PLACES] as string[] },
+  dryRun: { type: 'boolean' },
+} as const
+
+export const LAUNCH = {
+  name: 'tmusic',
+  flags: FLAGS,
+} as const
+
+export const MIN_TEMPO = 40
+export const MAX_TEMPO = 240
+
+/**
+Why a tempo can't be used, or nothing when it can. Every app that leads
+plays from 40 to 240 BPM.
+*/
+export const tempoProblem = (tempo: string): string | undefined => {
+  const value = Number(tempo)
+  return tempo.trim() !== '' &&
+    Number.isFinite(value) &&
+    value >= MIN_TEMPO &&
+    value <= MAX_TEMPO
+    ? undefined
+    : `--tempo must be a number from ${MIN_TEMPO} to ${MAX_TEMPO}, not ${tempo}`
+}

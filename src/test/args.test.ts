@@ -1,0 +1,32 @@
+import test from 'ava'
+import { splitAtDashes, takeTempo } from '../args.js'
+
+test('the words after -- are for the apps', (t) => {
+  t.deepEqual(splitAtDashes(['band', '--no-fx', '--', '--tempo', '110']), {
+    own: ['band', '--no-fx'],
+    passThrough: ['--tempo', '110'],
+  })
+  t.deepEqual(splitAtDashes(['band']), { own: ['band'], passThrough: [] })
+  t.deepEqual(splitAtDashes(['band', '--']), { own: ['band'], passThrough: [] })
+})
+
+test('the tempo comes out of the flags, however it is typed', (t) => {
+  for (const flags of [
+    ['--tempo', '110', '--output', 'sox'],
+    ['--tempo=110', '--output', 'sox'],
+    ['-t', '110', '--output', 'sox'],
+    ['-t110', '--output', 'sox'],
+    ['--output', 'sox', '--tempo', '110'],
+  ]) {
+    t.deepEqual(takeTempo(flags), { tempo: '110', rest: ['--output', 'sox'] })
+  }
+})
+
+test('the last tempo typed wins, and a tempo with no value stays put', (t) => {
+  t.is(takeTempo(['-t', '90', '--tempo', '120']).tempo, '120')
+  t.deepEqual(takeTempo(['--tempo']), { tempo: undefined, rest: ['--tempo'] })
+  t.deepEqual(takeTempo(['--sound', 'organ']), {
+    tempo: undefined,
+    rest: ['--sound', 'organ'],
+  })
+})

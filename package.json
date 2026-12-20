@@ -1,0 +1,64 @@
+{
+  "name": "@gfargo/tmusic",
+  "version": "0.0.0",
+  "description": "Start the tMusic terminal apps together, in time: tDrums, tBass, tSynth, tFx and the rest in one tmux window, on one beat.",
+  "license": "MIT",
+  "repository": "github:gfargo/tMusic",
+  "homepage": "https://github.com/gfargo/tMusic#readme",
+  "bugs": "https://github.com/gfargo/tMusic/issues",
+  "author": "gfargo <ghfargo@gmail.com>",
+  "type": "module",
+  "bin": {
+    "tmusic": "./dist/bin.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prestart": "yarn build",
+    "start": "node dist/bin.js",
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepack": "yarn build",
+    "lint": "prettier --check . && xo",
+    "lint:fix": "prettier --write . && xo --fix",
+    "pretest": "yarn build",
+    "test": "ava"
+  },
+  "files": [
+    "dist",
+    "!dist/test",
+    "changelog.md"
+  ],
+  "keywords": [
+    "music",
+    "jam",
+    "tmux",
+    "launcher",
+    "synthesizer",
+    "drum-machine",
+    "terminal",
+    "cli",
+    "tui"
+  ],
+  "dependencies": {
+    "@gfargo/tsoundkit": "^0.31.0",
+    "meow": "^14.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "ava": "^8.6.0",
+    "prettier": "^3.10.0",
+    "typescript": "^6.0.3",
+    "xo": "^5.0.1"
+  },
+  "ava": {
+    "files": [
+      "dist/**/*.test.js"
+    ],
+    "timeout": "60s"
+  }
+}
