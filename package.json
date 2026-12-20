@@ -1,6 +1,6 @@
 {
   "name": "@gfargo/tmusic",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Start the tMusic terminal apps together, in time: tDrums, tBass, tSynth, tFx and the rest in one tmux window, on one beat.",
   "license": "MIT",
   "repository": "github:gfargo/tMusic",
