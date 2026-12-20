@@ -1,0 +1,196 @@
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import net from 'node:net'
+import process from 'node:process'
+import { readFlags } from '@gfargo/tsoundkit/cli'
+import { syncAddress } from '@gfargo/tsoundkit/sync'
+import meow from 'meow'
+import { splitAtDashes } from './args.js'
+import { whichOnPath } from './commands.js'
+import { FLAGS, LAUNCH, MAX_TEMPO, MIN_TEMPO } from './flags.js'
+import {
+  againJam,
+  listText,
+  startJam,
+  stopJam,
+  type JamDeps,
+  type JamRequest,
+} from './jam.js'
+import type { FxPlace } from './layout.js'
+import { lastJamPath } from './last.js'
+import { PRESETS } from './lineup.js'
+import { systemTmux, Tmux } from './tmux.js'
+
+const { own, passThrough } = splitAtDashes(process.argv.slice(2))
+
+const help = `
+  Usage
+    $ tmusic <apps or a preset> [-- flags for every app]
+    $ tmusic list               The presets and the apps
+    $ tmusic again              Start the last jam again, as it was
+    $ tmusic stop               End the jam running in tmux
+
+  Apps
+    drums, piano, bass, band, sampler, synth and fx, or their commands
+    (tdrums, tpiano, ...). Each runs its installed command if it's on your
+    PATH, otherwise the latest version with npx.
+
+  Presets
+${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')} + fx`).join('\n')}
+
+  Options
+    --tempo, -t     Tempo for the leader to start the beat at, ${MIN_TEMPO}-${MAX_TEMPO}
+    --no-fx         Leave tFx out (it joins every jam otherwise)
+    --fx-at         Where tFx goes: auto (default), side or top
+    --no-tmux       Print one command per terminal instead of using tmux
+    --open          Open each app in a tab of its own instead: kitty,
+                    WezTerm, iTerm2 or macOS Terminal
+    --dry-run       Say what would start, and where, without starting it
+
+  In time
+    Every app that has --sync starts with it, and the first one named
+    leads the beat: the others wait for it, then follow its tempo. Flags
+    after -- go to every app, and --tempo after -- goes to the leader:
+      $ tmusic band -- --tempo 110 --output sox
+
+  tmux
+    In tmux, the jam opens in a new window; otherwise in a new session
+    called tmusic. Each app gets a pane at least as big as it needs.
+    Without tmux, tmusic prints the commands to run instead.
+
+  Leaving
+    Ctrl+C in a pane quits that app. tmusic stop, or tmux kill-session -t
+    tmusic, ends the whole jam. The tmux prefix (Ctrl+B) then D leaves it
+    playing, and tmux attach -t tmusic goes back to it.
+
+  Examples
+    $ tmusic band
+    $ tmusic drums bass --tempo 96
+    $ tmusic keys --no-fx
+    $ npx @gfargo/tmusic beats
+`
+
+const cli = readFlags(
+  () =>
+    meow(help, {
+      importMeta: import.meta,
+      argv: own,
+      flags: FLAGS,
+      booleanDefault: undefined,
+    }),
+  LAUNCH
+)
+
+const { flags } = cli
+const [command, ...rest] = cli.input
+
+const prepareSync = async (): Promise<'free' | 'playing'> => {
+  const address = syncAddress()
+  if (process.platform !== 'win32' && !fs.existsSync(address)) {
+    return 'free'
+  }
+
+  return new Promise((resolve) => {
+    const socket = net.connect(address)
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve('playing')
+    })
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      // A leader that crashed leaves its socket behind. The followers wait
+      // for the socket, so clear it for the new leader to make.
+      if (error.code === 'ECONNREFUSED' && process.platform !== 'win32') {
+        try {
+          if (fs.lstatSync(address).isSocket()) {
+            fs.unlinkSync(address)
+          }
+        } catch {}
+      }
+
+      resolve('free')
+    })
+  })
+}
+
+// A tmux server of its own (tmux -L), to keep a jam apart from your others.
+const socketName = process.env['TMUSIC_TMUX_SOCKET'] ?? ''
+const socket = socketName === '' ? undefined : socketName
+
+const deps: JamDeps = {
+  out(text) {
+    console.log(text)
+  },
+  error(text) {
+    console.error(text)
+  },
+  which: whichOnPath(),
+  tmux: new Tmux(systemTmux(socket === undefined ? {} : { socket })),
+  // On a server of its own, TMUX names another server's session.
+  inside: socket === undefined && (process.env['TMUX'] ?? '') !== '',
+  ...(process.stdout.isTTY && {
+    terminalSize: {
+      columns: process.stdout.columns,
+      rows: process.stdout.rows,
+    },
+  }),
+  interactive: process.stdin.isTTY && process.stdout.isTTY,
+  lastFile: lastJamPath(),
+  syncAddress: syncAddress(),
+  prepareSync,
+  runCommand: (argv) =>
+    spawnSync(argv[0]!, argv.slice(1), { stdio: 'inherit' }).status ?? 1,
+  environment: process.env,
+}
+
+const request = (words: readonly string[]): JamRequest => ({
+  words,
+  ...(flags.fx !== undefined && { fx: flags.fx }),
+  ...(flags.tmux !== undefined && { tmux: flags.tmux }),
+  ...(flags.open !== undefined && { open: flags.open }),
+  ...(flags.fxAt !== undefined && { fxAt: flags.fxAt as FxPlace }),
+  ...(flags.tempo !== undefined && { tempo: String(flags.tempo) }),
+  passThrough,
+  dryRun: flags.dryRun === true,
+})
+
+const noArguments = (name: string): boolean => {
+  if (rest.length > 0 || passThrough.length > 0) {
+    console.error(`tmusic ${name} takes nothing after it`)
+    process.exitCode = 2
+    return false
+  }
+
+  return true
+}
+
+switch (command) {
+  case undefined: {
+    cli.showHelp(0)
+    break
+  }
+
+  case 'list': {
+    if (noArguments('list')) {
+      console.log(listText())
+    }
+
+    break
+  }
+
+  case 'stop': {
+    if (noArguments('stop')) {
+      process.exitCode = stopJam(deps)
+    }
+
+    break
+  }
+
+  case 'again': {
+    process.exitCode = await againJam(request(rest), deps)
+    break
+  }
+
+  default: {
+    process.exitCode = await startJam(request(cli.input), deps)
+  }
+}
