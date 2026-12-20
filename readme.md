@@ -6,6 +6,8 @@
 
 Start the tMusic terminal apps together, in time.
 
+![tmusic band: tFx along the top showing its effect meters, and below it tDrums, tBass and tSynth side by side, all at 110 BPM. tDrums plays a step pattern and reads "sync: leading", tBass plays its bass line and reads "sync: following tdrums", tSynth has a note lit on its keyboard, and tFx follows tdrums too](media/tmusic-band.gif)
+
 `tmusic band` opens one tmux window with a pane for [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass), [tSynth](https://github.com/gfargo/tSynth) and [tFx](https://github.com/gfargo/tFx). Each app starts with `--sync`, so they all play on one beat, and each one sends its sound through tFx's reverb and echo.
 
 - **One command for a jam**: name the apps (`tmusic drums bass`) or a preset (`tmusic band`)
@@ -44,6 +46,8 @@ Prefix then D leaves the jam playing, and tmux attach -t tmusic comes back to it
 ```
 
 ## Apps and presets
+
+![tmusic list: the presets (band, rhythm, keys, beats, live) with the apps in each, then the apps with their commands, the smallest pane each one draws in, and what each one is for](media/tmusic-list.svg)
 
 Name apps by their short name (`drums`), their command (`tdrums`) or their package (`@gfargo/tdrums`), and mix them with presets: `tmusic beats bass`. An app named twice plays once. `tmusic list` shows them all.
 
@@ -165,6 +169,18 @@ yarn build
 yarn test   # the tmux tests run when tmux is installed, each on a server of its own
 yarn lint
 ```
+
+### Screenshots
+
+The pictures in `media/` come from `scripts/screenshots.mjs`. It needs tmux, ffmpeg (and rsvg-convert where ffmpeg can't read SVG), and tDrums, tBass, tSynth and tFx installed; gifsicle, if it's there, makes the GIF smaller.
+
+```bash
+yarn build
+node scripts/screenshots.mjs        # every scene
+node scripts/screenshots.mjs band   # or just one: band, list
+```
+
+It runs `tmusic band` on a tmux server of its own, attached inside a 160×48 pane of a second, private tmux, presses play and a tune on the apps, then draws that pane, borders and all, with tSoundKit's shots engine (`@gfargo/tsoundkit/shots`): `tmusic-band.svg`, `tmusic-band@2x.png` and `tmusic-band.gif`. Nothing plays aloud (the apps stream to a silent stand-in for SoX), each scene gets a home and runtime folder of its own so your settings and any jam you have running are left alone, and only the tmux servers and apps it started are stopped.
 
 ## License
 
