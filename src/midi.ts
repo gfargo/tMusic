@@ -196,7 +196,7 @@ export const midiLines = (
     if (plan.keys === undefined) {
       return midiKeys === undefined
         ? 'off, as no app here that plays keys takes --midi'
-        : `off, as ${findApp(midiKeys)!.title} was picked for the keys and doesn't take --midi`
+        : `off, as ${findApp(midiKeys)!.title} was picked for the keys and isn't known to take --midi`
     }
 
     const others = takers.length > 1 ? ', and the other apps have it off' : ''
@@ -237,22 +237,36 @@ const ASK_SECONDS = { installed: 20, npx: 120 } as const
 Ask an app by reading its `--help`. That's the app's own word on the flags
 it takes, whichever version is installed, and it's printed without a
 terminal and without making a sound.
+
+One that takes too long is given up on at once: stopping npx can leave the
+app it started holding the output open, so waiting for that could hang.
 */
-export const askMidi: AskMidi = async ([command, ...words], source) =>
+export const askMidi = async (
+  [command, ...words]: readonly string[],
+  source: 'installed' | 'npx',
+  seconds: number = ASK_SECONDS[source]
+): Promise<MidiSupport> =>
   new Promise((resolve) => {
     const child = spawn(command!, [...words, '--help'], {
       stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: ASK_SECONDS[source] * 1000,
     })
     let help = ''
+    const timer = setTimeout(() => {
+      child.kill()
+      child.stdout.destroy()
+      child.unref()
+      resolve(undefined)
+    }, seconds * 1000)
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (text: string) => {
       help += text
     })
     child.once('error', () => {
+      clearTimeout(timer)
       resolve(undefined)
     })
     child.once('close', (code) => {
+      clearTimeout(timer)
       resolve(code === 0 ? helpHasMidi(help) : undefined)
     })
   })

@@ -4,6 +4,7 @@ import {
   appCommands,
   launchOf,
   paneScript,
+  shellLine,
   type AppCommand,
   type Which,
 } from './commands.js'
@@ -562,7 +563,7 @@ export const againJam = async (
     ...(request.midi !== undefined && { midi: request.midi }),
     ...(request.midiKeys !== undefined && { midiKeys: request.midiKeys }),
   })
-  deps.out(`Again: tmusic ${words.join(' ')}${request.open ? ' --open' : ''}`)
+  deps.out(`Again: tmusic ${shellLine(words)}${request.open ? ' --open' : ''}`)
   return startJam(request, deps)
 }
 

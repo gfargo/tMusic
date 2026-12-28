@@ -173,7 +173,7 @@ test('an app picked for the keys that has no --midi is not replaced', async (t) 
   ])
   t.is(
     midi[0],
-    "  MIDI: off, as tBass was picked for the keys and doesn't take --midi"
+    "  MIDI: off, as tBass was picked for the keys and isn't known to take --midi"
   )
 })
 
@@ -226,12 +226,12 @@ const again = async (
 }
 
 test('again keeps the choice', async (t) => {
-  const { line, kept } = await again({ midi: 'launchkey', midiKeys: 'bass' })
+  const { line, kept } = await again({ midi: 'Launchkey 49', midiKeys: 'bass' })
   t.is(
     line,
-    'Again: tmusic drums bass synth --midi launchkey --midi-keys bass --no-tmux'
+    "Again: tmusic drums bass synth --midi 'Launchkey 49' --midi-keys bass --no-tmux"
   )
-  t.like(kept, { midi: 'launchkey', midiKeys: 'bass' })
+  t.like(kept, { midi: 'Launchkey 49', midiKeys: 'bass' })
 
   const everyApp = await again({ passThrough: ['--midi', 'auto'] })
   t.is(everyApp.line, 'Again: tmusic drums bass synth --no-tmux -- --midi auto')
@@ -288,4 +288,10 @@ test('an app is asked by its help', async (t) => {
     undefined
   )
   t.is(await askMidi([path.join(folder, 'gone')], 'installed'), undefined)
+
+  // Stopped, it leaves a child with the output open, as npx can.
+  const stuck = app('stuck', 'sleep 8 &\nexec sleep 8')
+  const from = Date.now()
+  t.is(await askMidi([stuck], 'npx', 0.2), undefined)
+  t.true(Date.now() - from < 6000)
 })
