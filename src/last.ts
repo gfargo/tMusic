@@ -4,6 +4,7 @@ import process from 'node:process'
 import { configDirectory } from '@gfargo/tsoundkit/settings'
 import { findApp } from './apps.js'
 import { FX_PLACES, type FxPlace } from './layout.js'
+import { appWord } from './lineup.js'
 
 /**
 The last jam, for `tmusic again`, and where it's running, for `tmusic stop`.
@@ -142,7 +143,7 @@ export const writeLastJam = (file: string, jam: LastJam): void => {
 The command line that starts this jam again, for messages.
 */
 export const jamWords = (jam: LastJam): string[] => [
-  ...jam.apps,
+  ...jam.apps.map((name) => appWord(name)),
   ...(jam.fx ? [] : ['--no-fx']),
   ...(jam.fxAt === 'auto' ? [] : ['--fx-at', jam.fxAt]),
   ...(jam.tempo === undefined ? [] : ['--tempo', jam.tempo]),

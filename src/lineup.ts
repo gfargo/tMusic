@@ -41,6 +41,14 @@ export const PRESETS: readonly Preset[] = [
 export const findPreset = (word: string): Preset | undefined =>
   PRESETS.find((preset) => preset.name === word.toLowerCase())
 
+/**
+The word that names an app on the command line and nothing else: its short
+name, or its command where a preset has that name, as `band` is a preset and
+`tband` is tBand.
+*/
+export const appWord = (name: string): string =>
+  findPreset(name) === undefined ? name : (findApp(name)?.bin ?? name)
+
 export type Lineup = {
   /**
   The apps, without tFx, in the order typed. The first one that takes

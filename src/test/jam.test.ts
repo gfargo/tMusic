@@ -260,6 +260,35 @@ test('again takes a flag typed now over the one kept', async (t) => {
   )
 })
 
+test('again after a jam with tBand starts tBand, not the band preset', async (t) => {
+  for (const [words, line] of [
+    [['live'], 'tband piano'],
+    [['tband'], 'tband'],
+  ] as const) {
+    const first = fakeDeps({
+      environment: { TERM_PROGRAM: 'WezTerm' },
+      installed: ['wezterm'],
+    })
+    // eslint-disable-next-line no-await-in-loop
+    await startJam(
+      ask([...words], { tmux: false, midiKeys: 'band' }),
+      first.deps
+    )
+    t.true(
+      first.out.join('\n').includes(`: tmusic ${line} --midi-keys band --open`)
+    )
+    const kept = readLastJam(first.deps.lastFile)
+    t.true(kept.ok && kept.jam.apps[0] === 'band')
+
+    const { deps, out } = fakeDeps({ lastFile: first.deps.lastFile })
+    // eslint-disable-next-line no-await-in-loop
+    t.is(await againJam(ask([]), deps), 0)
+    t.is(out[0], `Again: tmusic ${line} --midi-keys band --no-tmux`)
+    const again = readLastJam(deps.lastFile)
+    t.deepEqual(again.ok && again.jam.apps, kept.ok && kept.jam.apps)
+  }
+})
+
 test('again with no last jam, or with app names', async (t) => {
   const { deps, errors } = fakeDeps()
   t.is(await againJam(ask([]), deps), 1)
