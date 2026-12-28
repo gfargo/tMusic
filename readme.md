@@ -16,6 +16,7 @@ Start the tMusic terminal apps together, in time.
 - **A pane for each app** at least as big as the app needs, or a message saying how big a window the jam needs
 - **Installed or not**: each app runs its installed command, or the latest version through npx
 - **No tmux? No problem**: tmusic prints the command for each terminal, or opens a tab for each one in kitty, WezTerm, iTerm2 or macOS Terminal
+- **One MIDI controller, one app**: a single app in the jam plays from your MIDI keyboard, and you pick which
 - **`tmusic again`** starts the last jam again, with its layout and flags
 
 ## Install
@@ -33,11 +34,13 @@ The apps don't need installing first. One that isn't on your PATH runs with `npx
 
 ```text
 $ tmusic band -- --tempo 110
+Asking npx for tSynth, to see what it takes...
 tmusic: tDrums, tBass, tSynth and tFx, on one beat
   tDrums  installed (/usr/local/bin/tdrums), leads the beat at 110 BPM
   tBass   installed (/usr/local/bin/tbass)
   tSynth  not installed, runs with npx -y @gfargo/tsynth@latest
   tFx     installed (/usr/local/bin/tfx)
+  MIDI: tSynth plays every MIDI device, and the other apps have it off. --midi-keys picks another app
 
 Started the tmux session tmusic: tFx along the top, the others side by side below it. The others wait for tDrums to start the beat.
 Ctrl+C in a pane quits that app, and the pane closes with it.
@@ -79,12 +82,41 @@ Flags after `--` go to every app, and the tempo goes to the leader alone, which 
 
 ```bash
 tmusic band -- --tempo 110 --output sox
-# tdrums --sync --output sox --tempo 110
-# tbass --sync --output sox
+# tdrums --sync --midi off --output sox --tempo 110
+# tbass --sync --midi off --output sox
 # ...
 ```
 
 `tmusic band --tempo 110` does the same. An app stops on a flag it doesn't have, as each one does; its pane then shows why and stays open until you press `Enter`.
+
+## MIDI
+
+The apps can each be played from a MIDI keyboard or pads, and on its own each one listens to every device. In a jam that would make one key play the piano, the bass and the synth at once, so tmusic gives MIDI to one app and starts the others with `--midi off`. The start-up summary, `--dry-run` and the printed commands all show which:
+
+```text
+$ tmusic band --no-tmux
+...
+  MIDI: tSynth plays every MIDI device, and the other apps have it off. --midi-keys picks another app
+...
+  1. tdrums --sync --midi off
+  2. tbass --sync --midi off
+  3. tsynth --sync --midi auto
+  4. tfx --sync --midi off
+```
+
+It's the first of these in the jam: piano, synth, bass, band, sampler, drums. That app gets the whole controller for now, drum pads and knobs included, as the apps can't yet listen to one part of it.
+
+| Command                        | MIDI goes to                                                        |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `tmusic band`                  | tSynth, from every device                                           |
+| `tmusic band --midi-keys bass` | tBass instead                                                       |
+| `tmusic band --midi launchkey` | tSynth, only from devices with `launchkey` in their name            |
+| `tmusic band --midi off`       | No app. `--no-midi` does the same                                   |
+| `tmusic band -- --midi auto`   | Every app at once. It can't be mixed with `--midi` or `--midi-keys` |
+
+What tmusic passes wins over a `midi` setting in an app's own settings file.
+
+An app stops on a flag it doesn't know, and older versions have no `--midi`. So before a jam starts, tmusic reads each app's `--help` and leaves the flag out for one that doesn't list it, and the summary says so. For an app that isn't installed it asks the version npx would run, so npx may fetch it then, even with `--dry-run`. If the usual app for the keys has no `--midi`, the next one in the order that has it plays them.
 
 ## The window
 
@@ -117,7 +149,7 @@ Would open the tmux session tmusic (160×47): tFx along the top, the others side
 
 ## Again
 
-`tmusic again` starts the last jam again: the same apps, where tFx went, the tempo and the flags after `--`. A flag typed with it wins over the one kept, so `tmusic again --no-tmux` prints the last jam's commands instead.
+`tmusic again` starts the last jam again: the same apps, where tFx went, the tempo, who gets MIDI and the flags after `--`. A flag typed with it wins over the one kept, so `tmusic again --no-tmux` prints the last jam's commands instead.
 
 The last jam is kept in `last-jam.json` in tmusic's config folder, the folder the other apps' settings use: `~/.config/tmusic` on Linux, `~/Library/Application Support/tmusic` on macOS and `%APPDATA%\tmusic` on Windows (or `$TSOUNDKIT_CONFIG_DIR/tmusic` when that is set).
 
@@ -130,9 +162,9 @@ $ tmusic beats --no-tmux
 ...
 Run these, one per terminal:
 
-  1. tdrums --sync
-  2. tsampler
-  3. tfx --sync
+  1. tdrums --sync --midi off
+  2. tsampler --midi auto
+  3. tfx --sync --midi off
 
 Start tDrums first and the others once it's playing: the first app started leads the beat, and the rest follow its tempo.
 iTerm2 can open them for you, each in a tab of its own: tmusic drums sampler --open
@@ -154,6 +186,8 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 --tempo, -t     Tempo for the leader to start the beat at, 40-240
 --no-fx         Leave tFx out (it joins every jam otherwise)
 --fx-at         Where tFx goes: auto (default), side or top
+--midi          MIDI devices for the jam: auto (default: every one), off, or part of a device's name (--no-midi is the same as off)
+--midi-keys     The app they play: --midi-keys bass (otherwise piano, synth, bass, band, sampler or drums, the first in the jam)
 --no-tmux       Print one command per terminal instead of using tmux
 --open          Open each app in a tab of its own instead: kitty, WezTerm, iTerm2 or macOS Terminal
 --dry-run       Say what would start, and where, without starting it

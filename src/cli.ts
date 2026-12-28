@@ -19,6 +19,7 @@ import {
 import type { FxPlace } from './layout.js'
 import { lastJamPath } from './last.js'
 import { PRESETS } from './lineup.js'
+import { askMidi, MIDI_OFF } from './midi.js'
 import { systemTmux, Tmux } from './tmux.js'
 
 const { own, passThrough } = splitAtDashes(process.argv.slice(2))
@@ -42,6 +43,10 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
     --tempo, -t     Tempo for the leader to start the beat at, ${MIN_TEMPO}-${MAX_TEMPO}
     --no-fx         Leave tFx out (it joins every jam otherwise)
     --fx-at         Where tFx goes: auto (default), side or top
+    --midi          MIDI devices for the jam: auto (default: every one), off, or
+                    part of a device's name, such as --midi launchkey.
+                    --no-midi is the same as --midi off
+    --midi-keys     The app they play, such as --midi-keys bass (see MIDI)
     --no-tmux       Print one command per terminal instead of using tmux
     --open          Open each app in a tab of its own instead: kitty,
                     WezTerm, iTerm2 or macOS Terminal
@@ -52,6 +57,15 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
     leads the beat: the others wait for it, then follow its tempo. Flags
     after -- go to every app, and --tempo after -- goes to the leader:
       $ tmusic band -- --tempo 110 --output sox
+
+  MIDI
+    One app plays from your MIDI keyboard, pads and knobs too, and the
+    others start with --midi off, so a key never plays two apps at once.
+    It's the first of these in the jam: piano, synth, bass, band, sampler,
+    drums. An app whose version has no --midi starts without it. --midi
+    after -- gives every app the same devices instead:
+      $ tmusic band --midi-keys bass
+      $ tmusic band -- --midi auto
 
   tmux
     In tmux, the jam opens in a new window; otherwise in a new session
@@ -137,6 +151,7 @@ const deps: JamDeps = {
   lastFile: lastJamPath(),
   syncAddress: syncAddress(),
   prepareSync,
+  askMidi,
   runCommand: (argv) =>
     spawnSync(argv[0]!, argv.slice(1), { stdio: 'inherit' }).status ?? 1,
   environment: process.env,
@@ -149,6 +164,11 @@ const request = (words: readonly string[]): JamRequest => ({
   ...(flags.open !== undefined && { open: flags.open }),
   ...(flags.fxAt !== undefined && { fxAt: flags.fxAt as FxPlace }),
   ...(flags.tempo !== undefined && { tempo: String(flags.tempo) }),
+  // `--no-midi`, by the pattern of `--no-fx`, reads as false.
+  ...(flags.midi !== undefined && {
+    midi: (flags.midi as string | false) === false ? MIDI_OFF : flags.midi,
+  }),
+  ...(typeof flags.midiKeys === 'string' && { midiKeys: flags.midiKeys }),
   passThrough,
   dryRun: flags.dryRun === true,
 })

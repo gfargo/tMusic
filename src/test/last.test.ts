@@ -51,6 +51,7 @@ test('no file, or one that is not a jam', (t) => {
   t.is(parseLastJam({ ...jam, apps: ['kazoo'] }), undefined)
   t.is(parseLastJam({ ...jam, apps: [] }), undefined)
   t.is(parseLastJam({ ...jam, fxAt: 'left' }), undefined)
+  t.is(parseLastJam({ ...jam, midi: 1 }), undefined)
   t.is(parseLastJam({ ...jam, version: 2 }), undefined)
   t.is(parseLastJam({ ...jam, running: { session: 'tmusic' } }), undefined)
   t.deepEqual(parseLastJam(jam), jam)
@@ -80,6 +81,10 @@ test('the words that start a jam again', (t) => {
       '110',
       '--no-tmux',
     ]
+  )
+  t.deepEqual(
+    jamWords({ ...jam, midi: 'launchkey', midiKeys: 'bass' }).slice(5, 10),
+    ['--midi', 'launchkey', '--midi-keys', 'bass', '--']
   )
   t.deepEqual(withFlags(jamWords(jam), ['--open']).slice(3, 6), [
     '--tempo',

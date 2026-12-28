@@ -1,5 +1,5 @@
 import test from 'ava'
-import { splitAtDashes, takeTempo } from '../args.js'
+import { splitAtDashes, takeMidi, takeTempo } from '../args.js'
 
 test('the words after -- are for the apps', (t) => {
   t.deepEqual(splitAtDashes(['band', '--no-fx', '--', '--tempo', '110']), {
@@ -29,4 +29,22 @@ test('the last tempo typed wins, and a tempo with no value stays put', (t) => {
     tempo: undefined,
     rest: ['--sound', 'organ'],
   })
+})
+
+test('--midi comes out of the flags, however it is typed', (t) => {
+  for (const flags of [
+    ['--midi', 'off', '--output', 'sox'],
+    ['--midi=off', '--output', 'sox'],
+    ['--output', 'sox', '--midi', 'auto', '--midi', 'off'],
+  ]) {
+    t.deepEqual(takeMidi(flags), { midi: 'off', rest: ['--output', 'sox'] })
+  }
+
+  t.deepEqual(takeMidi(['--output', 'sox']), {
+    midi: undefined,
+    rest: ['--output', 'sox'],
+  })
+  // No value: empty, which is refused, rather than eating the next flag.
+  t.deepEqual(takeMidi(['--midi', '--mute']), { midi: '', rest: ['--mute'] })
+  t.deepEqual(takeMidi(['--midi']), { midi: '', rest: [] })
 })
