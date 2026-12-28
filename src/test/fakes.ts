@@ -106,7 +106,8 @@ export type Captured = {
 
 /**
 Everything a jam needs, faked: nothing is installed unless `installed`
-names it, no app takes `--midi` unless `midi` names its command, and the last jam lives in a folder of its own.
+names it, no app takes `--midi` unless `midi` names its command (nor parts of a
+controller unless `parts` does), and the last jam lives in a folder of its own.
 */
 export const fakeDeps = ({
   tmux = fakeTmux(),
@@ -118,6 +119,8 @@ export const fakeDeps = ({
   lastFile = path.join(temporaryFolder(), 'last-jam.json'),
   runStatus = 0,
   midi = [] as string[],
+  parts = [] as string[],
+  windows = false,
 } = {}): Captured & { tmux: FakeTmux } => {
   const out: string[] = []
   const errors: string[] = []
@@ -137,10 +140,16 @@ export const fakeDeps = ({
     interactive,
     lastFile,
     syncAddress: '/tmp/tsoundkit-sync-501.sock',
-    askMidi: async (argv) =>
-      midi.some((bin) =>
+    async askMidi(argv) {
+      const named = (bin: string): boolean =>
         argv.at(-1)!.replace('@latest', '').endsWith(`/${bin}`)
-      ),
+      return parts.some((bin) => named(bin))
+        ? 'parts'
+        : midi.some((bin) => named(bin))
+          ? 'devices'
+          : 'none'
+    },
+    platform: windows ? 'win32' : 'darwin',
     prepareSync: async () => 'free',
     runCommand(argv) {
       ran.push([...argv])

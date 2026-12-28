@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { andList } from '@gfargo/tsoundkit/help-text'
-import { findApp, type App } from './apps.js'
+import { findApp, FX_NAME, type App } from './apps.js'
 import { jamApps, type Lineup } from './lineup.js'
 
 /**
@@ -10,13 +10,65 @@ export const MIDI_AUTO = 'auto'
 export const MIDI_OFF = 'off'
 
 /**
-A value for `--midi` as the apps read it: `OFF` is `off`, and a device's
-name stays as it's typed.
+The parts of a controller an app can listen to, by tSoundKit's names. `keys`
+takes in the pedal and the wheels.
 */
-export const midiDevices = (value: string): string => {
-  const word = value.trim().toLowerCase()
-  return word === MIDI_AUTO || word === MIDI_OFF ? word : value
+export const MIDI_PARTS = [
+  'keys',
+  'pads',
+  'knobs',
+  'faders',
+  'buttons',
+] as const
+
+export type MidiPart = (typeof MIDI_PARTS)[number]
+
+const isPart = (text: string): text is MidiPart =>
+  (MIDI_PARTS as readonly string[]).includes(text)
+
+/**
+What a `--midi` asks for: `auto`, `off` or part of a device's name, and the
+parts of it when it names some, as in `auto:pads` or `launchkey:keys+knobs`.
+
+This reads it as tSoundKit's `readMidiSetting` does: a device's name can have
+a colon too, so what follows one is parts only when every word of it is.
+*/
+export type MidiSetting = {
+  readonly device: string
+  readonly only?: readonly MidiPart[]
 }
+
+export const readMidi = (value: string): MidiSetting => {
+  const colon = value.lastIndexOf(':')
+  const words =
+    colon === -1
+      ? []
+      : value
+          .slice(colon + 1)
+          .trim()
+          .toLowerCase()
+          .split('+')
+  const hasParts = words.length > 0 && words.every((word) => isPart(word))
+  const name = hasParts ? value.slice(0, colon).trim() : value
+  const word = name.trim().toLowerCase()
+  if (word === MIDI_OFF) {
+    return { device: MIDI_OFF }
+  }
+
+  const device =
+    word === MIDI_AUTO || (hasParts && word === '') ? MIDI_AUTO : name
+  return hasParts
+    ? { device, only: MIDI_PARTS.filter((part) => words.includes(part)) }
+    : { device }
+}
+
+/**
+A setting as `--midi` takes it.
+*/
+const midiText = ({ device, only }: MidiSetting): string =>
+  only === undefined || only.length === MIDI_PARTS.length
+    ? device
+    : `${device}:${only.join('+')}`
 
 /**
 Which app plays the keys when nobody says: the first of these in the jam.
@@ -25,12 +77,13 @@ The apps that play notes come before the ones that play hits.
 const KEYS_ORDER = ['piano', 'synth', 'bass', 'band', 'sampler', 'drums']
 
 /**
-Whether an app takes `--midi`: yes, no, or nothing when it couldn't be asked.
+What an app takes in `--midi`: `parts` of a controller, whole `devices` only,
+`none` when it has no `--midi`, or nothing when it couldn't be asked.
 */
-export type MidiSupport = boolean | undefined
+export type MidiSupport = 'parts' | 'devices' | 'none' | undefined
 
 /**
-Ask an app, started with these words, whether it takes `--midi`.
+Ask an app, started with these words, what it takes in `--midi`.
 */
 export type AskMidi = (
   argv: readonly string[],
@@ -38,34 +91,83 @@ export type AskMidi = (
 ) => Promise<MidiSupport>
 
 /**
-What was asked of MIDI, on the command line or by the last jam.
+The flags that pick an app for some of the parts, by their names in a request.
+*/
+export const MIDI_PICKS = ['midiKeys', 'midiPads', 'midiKnobs'] as const
+
+export type MidiPick = (typeof MIDI_PICKS)[number]
+
+/**
+What each flag picks an app for, and the apps that get it when nobody says:
+the first of them in the jam that can. The faders and buttons go with the
+knobs: they are all controls, and tFx can learn any of them.
+*/
+const PICKS: Readonly<
+  Record<
+    MidiPick,
+    {
+      readonly flag: string
+      readonly what: string
+      readonly parts: readonly MidiPart[]
+      readonly order: readonly string[]
+    }
+  >
+> = {
+  midiKeys: {
+    flag: '--midi-keys',
+    what: 'keys',
+    parts: ['keys'],
+    order: KEYS_ORDER,
+  },
+  midiPads: {
+    flag: '--midi-pads',
+    what: 'pads',
+    parts: ['pads'],
+    order: ['drums', 'sampler'],
+  },
+  midiKnobs: {
+    flag: '--midi-knobs',
+    what: 'knobs',
+    parts: ['knobs', 'faders', 'buttons'],
+    order: [FX_NAME],
+  },
+}
+
+/**
+The flag that picks an app for a part.
+*/
+const pickFor = (part: MidiPart): MidiPick =>
+  MIDI_PICKS.find((pick) => PICKS[pick].parts.includes(part))!
+
+/**
+What was asked of MIDI, on the command line or by the last jam. `midiKeys`,
+`midiPads` and `midiKnobs` name the app each one picks.
 */
 export type MidiRequest = {
   /**
-  `--midi`: `auto`, `off` or part of a device's name.
+  `--midi`: `auto`, `off` or part of a device's name, and maybe parts of it.
   */
   readonly midi?: string | undefined
-  /**
-  `--midi-keys`: the app that plays the keys.
-  */
-  readonly midiKeys?: string | undefined
   /**
   A `--midi` from after `--`: the same value for every app.
   */
   readonly everyApp?: string | undefined
-}
+} & Readonly<Partial<Record<MidiPick, string | undefined>>>
 
 export type MidiPlan = {
   /**
-  The devices to listen to: `auto` or part of a name, or `off` for no MIDI.
+  What the jam listens to. With parts, it listens to nothing else.
   */
-  readonly devices: string
-  /**
-  The app that plays the keys. None when MIDI is off, when every app gets
-  it, or when no app here takes it.
-  */
-  readonly keys?: App
+  readonly setting: MidiSetting
   readonly everyApp: boolean
+  /**
+  The parts each app gets, or none when every app gets the same.
+  */
+  readonly gets: ReadonlyMap<App, readonly MidiPart[]>
+  /**
+  The apps can share a device: Windows lets only one open it.
+  */
+  readonly canShare: boolean
   /**
   The value of `--midi` for an app, or nothing to leave the flag out.
   */
@@ -73,91 +175,161 @@ export type MidiPlan = {
 }
 
 /**
-The value `--midi` has for one app. This is the one place that decides it.
-
-An app can only take every device, a device by name, or none, so the app
-with the keys gets the whole controller, pads and knobs too. Once the apps
-can listen to one part of a controller, the pads go to tDrums (or tSampler)
-and the knobs to tFx from here.
+The apps a flag can pick: any with something to play, and tFx for the knobs.
 */
-const midiValue = (
-  app: App,
-  { devices, keys, everyApp }: Omit<MidiPlan, 'valueFor'>
-): string => (everyApp || app === keys ? devices : MIDI_OFF)
+const pickable = (lineup: Lineup, pick: MidiPick): readonly App[] =>
+  pick === 'midiKnobs' ? jamApps(lineup) : lineup.apps
 
 /**
 Why a request for MIDI can't be met, or nothing when it can.
 */
 export const midiProblem = (
   lineup: Lineup,
-  { midi, midiKeys, everyApp }: MidiRequest
+  request: MidiRequest
 ): string | undefined => {
+  const { midi, everyApp } = request
   for (const value of [midi, everyApp]) {
     if (value?.trim() === '') {
       return '--midi must be auto, off or part of a MIDI device name'
     }
+
+    // What follows `auto:` can't be a name, so it's a part that isn't one.
+    if (value !== undefined && /^\s*auto:/iv.test(readMidi(value).device)) {
+      return `--midi can only listen to ${MIDI_PARTS.join(', ')}, joined by +, as in auto:keys+pads, not ${value.trim()}`
+    }
   }
 
-  if (everyApp !== undefined && (midi ?? midiKeys) !== undefined) {
-    return `--midi after -- goes to every app, so it can't be used with ${midi === undefined ? '--midi-keys' : '--midi'} before it. Use one or the other.`
+  const picks = MIDI_PICKS.filter((pick) => request[pick] !== undefined)
+  if (everyApp !== undefined && (midi !== undefined || picks.length > 0)) {
+    return `--midi after -- goes to every app, so it can't be used with ${midi === undefined ? PICKS[picks[0]!].flag : '--midi'} before it. Use one or the other.`
   }
 
-  if (midiKeys === undefined) {
-    return undefined
+  for (const pick of picks) {
+    const typed = request[pick]!
+    const apps = pickable(lineup, pick)
+    const app = findApp(typed)
+    if (app === undefined || !apps.includes(app)) {
+      const why =
+        app === undefined
+          ? `there's no app called ${typed}`
+          : jamApps(lineup).includes(app)
+            ? `${app.title} has no ${PICKS[pick].what} to play`
+            : `${app.title} isn't in this jam`
+      return `${PICKS[pick].flag} must name an app that plays in the jam (${apps.map((each) => each.name).join(', ')}): ${why}.`
+    }
   }
 
-  const names = lineup.apps.map((app) => app.name)
-  const app = findApp(midiKeys)
-  if (app !== undefined && names.includes(app.name)) {
-    return undefined
-  }
-
-  const why =
-    app === undefined
-      ? `there's no app called ${midiKeys}`
-      : jamApps(lineup).includes(app)
-        ? `${app.title} has no keys to play`
-        : `${app.title} isn't in this jam`
-  return `--midi-keys must name an app that plays in the jam (${names.join(', ')}): ${why}.`
+  return undefined
 }
 
 /**
-Who gets MIDI. One app plays the keys: the one named, or the first in the
-usual order that takes `--midi`. Every other app is told `off`, and an app
-that doesn't take the flag isn't given it.
+Which app gets which parts. This is the one place that decides it.
+
+The keys, the pads and the knobs each go to the app picked for them, or the
+first in the usual order. What no app can take on its own stays with the app
+that plays the keys. An app that can't listen to only some parts hears them
+all, so when that's the one with the keys, it gets the whole controller and
+no other app gets any.
+*/
+const shareOut = (
+  lineup: Lineup,
+  request: MidiRequest,
+  support: ReadonlyMap<App, MidiSupport>,
+  {
+    only,
+    canShare,
+  }: { readonly only: MidiSetting['only']; readonly canShare: boolean }
+): Map<App, readonly MidiPart[]> => {
+  const wanted = only ?? MIDI_PARTS
+  const splits = (app: App): boolean => support.get(app) === 'parts'
+  const choose = (
+    pick: MidiPick,
+    able: (app: App) => boolean
+  ): App | undefined => {
+    const named = request[pick]
+    return (named === undefined ? PICKS[pick].order : [named])
+      .map((name) => findApp(name)!)
+      .find((app) => pickable(lineup, pick).includes(app) && able(app))
+  }
+
+  const keys = choose('midiKeys', (app) =>
+    only === undefined
+      ? support.get(app) === 'devices' || splits(app)
+      : splits(app)
+  )
+  const ownerOf = (part: MidiPart): App | undefined =>
+    part === 'keys' ? keys : (choose(pickFor(part), splits) ?? keys)
+
+  // One app for all of it.
+  if (
+    !canShare ||
+    (only === undefined && keys !== undefined && !splits(keys))
+  ) {
+    const owner = ownerOf(wanted[0]!)
+    return new Map(owner === undefined ? [] : [[owner, wanted]])
+  }
+
+  const gets = new Map<App, readonly MidiPart[]>()
+  for (const part of wanted) {
+    const owner = ownerOf(part)
+    if (owner !== undefined) {
+      gets.set(owner, [...(gets.get(owner) ?? []), part])
+    }
+  }
+
+  return gets
+}
+
+/**
+Who gets MIDI. An app with none of it is told `off`, and one that doesn't
+take the flag isn't given it.
 */
 export const planMidi = (
   lineup: Lineup,
-  { midi, midiKeys, everyApp }: MidiRequest,
-  support: ReadonlyMap<App, MidiSupport>
+  request: MidiRequest,
+  support: ReadonlyMap<App, MidiSupport>,
+  platform: NodeJS.Platform
 ): MidiPlan => {
-  const devices = midiDevices(everyApp ?? midi ?? MIDI_AUTO)
-  const candidates =
-    midiKeys === undefined
-      ? KEYS_ORDER.map((name) => findApp(name)!)
-      : [findApp(midiKeys)!]
-  const keys =
-    everyApp !== undefined || devices === MIDI_OFF
-      ? undefined
-      : candidates.find(
-          (app) => lineup.apps.includes(app) && support.get(app) === true
-        )
-  const plan = {
-    devices,
-    ...(keys !== undefined && { keys }),
-    everyApp: everyApp !== undefined,
-  }
+  const setting = readMidi(request.everyApp ?? request.midi ?? MIDI_AUTO)
+  const everyApp = request.everyApp !== undefined
+  const canShare = platform !== 'win32'
+  const gets =
+    everyApp || setting.device === MIDI_OFF
+      ? new Map<App, readonly MidiPart[]>()
+      : shareOut(lineup, request, support, { only: setting.only, canShare })
   return {
-    ...plan,
-    valueFor: (app) =>
-      support.get(app) === true ? midiValue(app, plan) : undefined,
+    setting,
+    everyApp,
+    gets,
+    canShare,
+    valueFor(app) {
+      const takes = support.get(app)
+      if (takes === undefined || takes === 'none') {
+        return undefined
+      }
+
+      if (everyApp) {
+        // It would take the parts for a device's name.
+        return takes !== 'parts' && setting.only !== undefined
+          ? MIDI_OFF
+          : midiText(setting)
+      }
+
+      const only = gets.get(app)
+      return only === undefined
+        ? MIDI_OFF
+        : midiText({ device: setting.device, only })
+    },
   }
 }
 
-const devicesText = (devices: string): string =>
-  devices === MIDI_AUTO
+const devicesText = (device: string): string =>
+  device === MIDI_AUTO
     ? 'every MIDI device'
-    : `MIDI devices with "${devices}" in their name`
+    : `MIDI devices with "${device}" in their name`
+
+const partsText = (parts: readonly MidiPart[]): string =>
+  `the ${andList(parts)}`
 
 const titles = (apps: readonly App[]): string =>
   andList(apps.map((app) => app.title))
@@ -167,21 +339,143 @@ const has = (apps: readonly App[]): string =>
 const start = (apps: readonly App[]): string =>
   apps.length === 1 ? 'it starts' : 'they start'
 
+const CANT_SPLIT = "can't listen to only part of a controller in this version"
+
+/**
+Why an app that was to get some parts didn't, when `holder` got them instead,
+or no app did.
+*/
+const whyNot = (
+  app: App,
+  holder: App | undefined,
+  support: ReadonlyMap<App, MidiSupport>,
+  canShare: boolean
+): string => {
+  if (!canShare) {
+    return 'only one app can open a MIDI device on Windows'
+  }
+
+  switch (support.get(app)) {
+    case 'parts': {
+      return `${(holder ?? app).title} ${CANT_SPLIT}`
+    }
+
+    case 'devices': {
+      return `${app.title} ${CANT_SPLIT}`
+    }
+
+    case 'none':
+    case undefined: {
+      return `${app.title} isn't known to take --midi`
+    }
+  }
+}
+
+/**
+What became of each pick that wasn't met, and why the usual apps for the pads
+and knobs went without when some app here can share a controller.
+*/
+const pickNotes = (
+  lineup: Lineup,
+  { setting, gets, canShare }: MidiPlan,
+  request: MidiRequest,
+  support: ReadonlyMap<App, MidiSupport>
+): string[] => {
+  const wanted = setting.only ?? MIDI_PARTS
+  const someSplit = canShare && new Set(support.values()).has('parts')
+  const notes: string[] = []
+  // Parts that stay with the keys, by the reason why.
+  const stays = new Map<string, string[]>()
+  for (const pick of MIDI_PICKS) {
+    const { flag, what, parts, order } = PICKS[pick]
+    const named = request[pick]
+    const holder = [...gets].find(([, held]) =>
+      parts.some((part) => held.includes(part))
+    )?.[0]
+    if (parts.every((part) => !wanted.includes(part))) {
+      if (named !== undefined) {
+        notes.push(
+          `${flag} goes unused, as --midi ${midiText(setting)} leaves the ${what} out`
+        )
+      }
+    } else if (named === undefined) {
+      const usual = order
+        .map((name) => findApp(name)!)
+        .find((app) => pickable(lineup, pick).includes(app))
+      // One without `--midi` has a line of its own in the summary.
+      const isTaker =
+        usual !== undefined &&
+        ['parts', 'devices'].includes(support.get(usual) ?? '')
+      if (someSplit && isTaker && pick !== 'midiKeys' && usual !== holder) {
+        const why = `${whyNot(usual, holder, support, canShare)}, so ${holder === undefined ? 'no app' : holder.title} gets`
+        stays.set(why, [...(stays.get(why) ?? []), what])
+      }
+    } else if (findApp(named) !== holder) {
+      notes.push(
+        `${flag} ${named} can't be met: ${whyNot(findApp(named)!, holder, support, canShare)}, so ${holder === undefined ? 'no app' : holder.title} gets the ${what}`
+      )
+    }
+  }
+
+  return [
+    ...notes,
+    ...[...stays].map(([why, whats]) => `${why} the ${andList(whats)}`),
+  ]
+}
+
 /**
 Who gets MIDI, for the start-up summary.
 */
 export const midiLines = (
   lineup: Lineup,
   plan: MidiPlan,
-  { midiKeys }: MidiRequest,
+  request: MidiRequest,
   support: ReadonlyMap<App, MidiSupport>
 ): string[] => {
   const apps = jamApps(lineup)
-  const takers = apps.filter((app) => support.get(app) === true)
-  const without = apps.filter((app) => support.get(app) === false)
+  const takers = apps.filter(
+    (app) => support.get(app) === 'parts' || support.get(app) === 'devices'
+  )
+  const without = apps.filter((app) => support.get(app) === 'none')
   const unknown = apps.filter((app) => support.get(app) === undefined)
+  const { setting, gets } = plan
+  const { device, only } = setting
+  const isOff = device === MIDI_OFF
+  const picked = MIDI_PICKS.some((pick) => request[pick] !== undefined)
+  const canChoose = !picked && lineup.apps.length > 1
+
+  const everyApp = (): string => {
+    const able =
+      only === undefined
+        ? takers
+        : takers.filter((app) => support.get(app) === 'parts')
+    if (able.length === 0) {
+      return 'off, as no app here can listen to only part of a controller (--midi after --)'
+    }
+
+    const what =
+      only === undefined
+        ? devicesText(device)
+        : `${partsText(only)} of ${devicesText(device)}`
+    const rest =
+      able.length < takers.length
+        ? `. The others can't listen to only part of a controller, so they have it off`
+        : ''
+    return `${titles(able)} ${able.length === 1 ? 'listens' : 'all listen'} to ${what} (--midi after --)${rest}`
+  }
+
+  const nobody = (): string => {
+    if (only !== undefined) {
+      return 'off, as no app here that could play them can listen to only part of a controller'
+    }
+
+    return request.midiKeys === undefined
+      ? 'off, as no app here that plays keys takes --midi'
+      : `off, as ${findApp(request.midiKeys)!.title} was picked for the keys and isn't known to take --midi`
+  }
+
   const who = (): string => {
-    if (plan.devices === MIDI_OFF) {
+    if (isOff) {
       return 'off for the whole jam'
     }
 
@@ -190,26 +484,33 @@ export const midiLines = (
     }
 
     if (plan.everyApp) {
-      return `${titles(takers)} ${takers.length === 1 ? 'listens' : 'all listen'} to ${devicesText(plan.devices)} (--midi after --)`
+      return everyApp()
     }
 
-    if (plan.keys === undefined) {
-      return midiKeys === undefined
-        ? 'off, as no app here that plays keys takes --midi'
-        : `off, as ${findApp(midiKeys)!.title} was picked for the keys and isn't known to take --midi`
+    const [first] = gets
+    if (first === undefined) {
+      return nobody()
     }
 
-    const others = takers.length > 1 ? ', and the other apps have it off' : ''
-    const choose =
-      midiKeys === undefined && lineup.apps.length > 1
-        ? '. --midi-keys picks another app'
-        : ''
-    return `${plan.keys.title} plays ${devicesText(plan.devices)}${others}${choose}`
+    const others =
+      takers.length > gets.size ? ', and the other apps have it off' : ''
+    if (gets.size === 1 && first[1].length === MIDI_PARTS.length) {
+      return `${first[0].title} plays ${devicesText(device)}${others}${canChoose ? '. --midi-keys picks another app' : ''}`
+    }
+
+    const shares = [...gets].map(
+      ([app, parts], index) =>
+        `${partsText(parts)} ${index === 0 ? 'go ' : ''}to ${app.title}`
+    )
+    return `from ${devicesText(device)}, ${shares.join('; ')}${others}${canChoose ? '. --midi-keys, --midi-pads and --midi-knobs pick other apps' : ''}`
   }
 
   return [
     `  MIDI: ${who()}`,
-    ...(without.length > 0 && takers.length > 0 && plan.devices !== MIDI_OFF
+    ...(isOff || plan.everyApp || gets.size === 0
+      ? []
+      : pickNotes(lineup, plan, request, support).map((note) => `  (${note})`)),
+    ...(!isOff && without.length > 0 && takers.length > 0
       ? [
           `  (${titles(without)} ${has(without)} no --midi in this version, so ${start(without)} without it)`,
         ]
@@ -223,10 +524,50 @@ export const midiLines = (
 }
 
 /**
-Whether an app's help lists `--midi` as an option.
+A `--midi` for a jam started again with an app newly picked for some parts:
+one that is off, or leaves those parts out, gives way to the pick.
 */
-export const helpHasMidi = (help: string): boolean =>
-  help.split('\n').some((line) => /^--midi(?![\w\-])/v.test(line.trim()))
+export const midiForPicks = (
+  midi: string | undefined,
+  picks: readonly MidiPick[]
+): string | undefined => {
+  if (midi === undefined || picks.length === 0) {
+    return midi
+  }
+
+  const { device, only } = readMidi(midi)
+  if (device === MIDI_OFF) {
+    return undefined
+  }
+
+  return only === undefined ||
+    picks.every((pick) => PICKS[pick].parts.some((part) => only.includes(part)))
+    ? midi
+    : device
+}
+
+/**
+What an app's help says of `--midi`. It takes parts of a controller when the
+option's own lines show one, as `auto:pads` does: an app on an older
+tSoundKit would take that for a device's name and hear nothing, so only the
+app's word will do. The option's lines are the one that starts with it and
+those under it that are set further in.
+*/
+export const readMidiHelp = (help: string): 'parts' | 'devices' | 'none' => {
+  const indent = (line: string): number => line.search(/\S/v)
+  const lines = help.split('\n')
+  const at = lines.findIndex((line) => /^\s*--midi(?![\w\-])/v.test(line))
+  if (at === -1) {
+    return 'none'
+  }
+
+  const after = lines.slice(at + 1)
+  const end = after.findIndex((line) => indent(line) <= indent(lines[at]!))
+  const entry = [lines[at]!, ...(end === -1 ? after : after.slice(0, end))]
+  return /:(?:keys|pads|knobs|faders|buttons)(?![\w\-])/v.test(entry.join('\n'))
+    ? 'parts'
+    : 'devices'
+}
 
 /**
 How long an app has to print its help: npx may have to fetch it first.
@@ -267,6 +608,6 @@ export const askMidi = async (
     })
     child.once('close', (code) => {
       clearTimeout(timer)
-      resolve(code === 0 ? helpHasMidi(help) : undefined)
+      resolve(code === 0 ? readMidiHelp(help) : undefined)
     })
   })
