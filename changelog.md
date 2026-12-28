@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/gfargo/tMusic/compare/v0.2.0...v0.2.1) (2026-12-28)
+
+
+### ✅ Tests
+
+* wait for tmux to start each pane's command ([#13](https://github.com/gfargo/tMusic/issues/13)) ([7292882](https://github.com/gfargo/tMusic/commit/7292882b6be38753e052c7f120d0283bafcbb444))
+
 ## [0.2.0](https://github.com/gfargo/tMusic/compare/v0.1.1...v0.2.0) (2026-12-28)
 
 
