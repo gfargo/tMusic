@@ -47,3 +47,33 @@ export const takeTempo = (
 
   return { tempo, rest }
 }
+
+/**
+Take `--midi` out of the flags for the apps, as `--midi off` or `--midi=off`,
+since tmusic gives each app its own and an app stops on a flag it gets
+twice. The last one typed wins, and one with no value reads as empty.
+*/
+export const takeMidi = (
+  flags: readonly string[]
+): { midi: string | undefined; rest: string[] } => {
+  const rest: string[] = []
+  let midi: string | undefined
+  for (let index = 0; index < flags.length; index++) {
+    const word = flags[index]!
+    if (word === '--midi') {
+      const value = flags[index + 1]
+      if (value === undefined || value.startsWith('--')) {
+        midi = ''
+      } else {
+        midi = value
+        index++
+      }
+    } else if (word.startsWith('--midi=')) {
+      midi = word.slice('--midi='.length)
+    } else {
+      rest.push(word)
+    }
+  }
+
+  return { midi, rest }
+}

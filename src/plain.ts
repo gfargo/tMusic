@@ -195,5 +195,6 @@ export const openCommands = (
   )
 }
 
-export const appNames = (commands: readonly AppCommand[]): string =>
-  andList(commands.map((command) => command.app.title))
+export const appNames = (
+  commands: ReadonlyArray<Pick<AppCommand, 'app'>>
+): string => andList(commands.map((command) => command.app.title))

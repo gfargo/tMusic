@@ -64,42 +64,63 @@ export type AppCommand = {
 
 export type CommandOptions = {
   /**
-  Flags for every app, from after `--`, without the tempo.
+  Flags for every app, from after `--`, without the tempo and `--midi`.
   */
   readonly passThrough?: readonly string[]
   /**
   The tempo, for the leader alone.
   */
   readonly tempo?: string
+  /**
+  The value of `--midi` for an app, or nothing to leave the flag out, as
+  for a version that would stop on it.
+  */
+  readonly midiFor?: (app: App) => string | undefined
   readonly which: Which
+}
+
+/**
+The words that start an app, before any flags.
+*/
+export const launchOf = (
+  app: App,
+  which: Which
+): Pick<AppCommand, 'argv' | 'run' | 'source' | 'path'> => {
+  const found = which(app.bin)
+  if (found === undefined) {
+    const npx = ['npx', '-y', `${app.packageName}@latest`]
+    return { argv: npx, run: npx, source: 'npx' }
+  }
+
+  return { argv: [app.bin], run: [found], source: 'installed', path: found }
 }
 
 /**
 The command each app in the jam starts with: its installed command if one
 is on PATH, otherwise the latest version through npx. Each takes `--sync`
-if it has it, then the flags from after `--`, and the leader takes the
-tempo.
+if it has it, then its own `--midi`, then the flags from after `--`, and
+the leader takes the tempo.
 */
 export const appCommands = (
   lineup: Lineup,
-  { passThrough = [], tempo, which }: CommandOptions
+  { passThrough = [], tempo, midiFor, which }: CommandOptions
 ): AppCommand[] => {
   const leader = leaderOf(lineup)
   return jamApps(lineup).map((app) => {
-    const found = which(app.bin)
+    const launch = launchOf(app, which)
     const leads = app === leader
+    const midi = midiFor?.(app)
     const flags = [
       ...(app.sync ? ['--sync'] : []),
+      ...(midi === undefined ? [] : ['--midi', midi]),
       ...passThrough,
       ...(leads && tempo !== undefined ? ['--tempo', tempo] : []),
     ]
-    const npx = ['npx', '-y', `${app.packageName}@latest`]
     return {
       app,
-      argv: [...(found === undefined ? npx : [app.bin]), ...flags],
-      run: [...(found === undefined ? npx : [found]), ...flags],
-      source: found === undefined ? 'npx' : 'installed',
-      ...(found !== undefined && { path: found }),
+      ...launch,
+      argv: [...launch.argv, ...flags],
+      run: [...launch.run, ...flags],
       leads,
       follows: leader !== undefined && !leads && app.sync,
     }
