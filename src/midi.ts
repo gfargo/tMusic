@@ -31,7 +31,8 @@ What a `--midi` asks for: `auto`, `off` or part of a device's name, and the
 parts of it when it names some, as in `auto:pads` or `launchkey:keys+knobs`.
 
 This reads it as tSoundKit's `readMidiSetting` does: a device's name can have
-a colon too, so what follows one is parts only when every word of it is.
+a colon too, so what follows one is parts only when every word of it is. All
+of the parts are the whole device, which any app with `--midi` can take.
 */
 export type MidiSetting = {
   readonly device: string
@@ -57,8 +58,9 @@ export const readMidi = (value: string): MidiSetting => {
 
   const device =
     word === MIDI_AUTO || (hasParts && word === '') ? MIDI_AUTO : name
-  return hasParts
-    ? { device, only: MIDI_PARTS.filter((part) => words.includes(part)) }
+  const only = MIDI_PARTS.filter((part) => words.includes(part))
+  return hasParts && only.length < MIDI_PARTS.length
+    ? { device, only }
     : { device }
 }
 
@@ -507,7 +509,10 @@ export const midiLines = (
 
   return [
     `  MIDI: ${who()}`,
-    ...(isOff || plan.everyApp || gets.size === 0
+    ...(isOff ||
+    plan.everyApp ||
+    takers.length === 0 ||
+    (only === undefined && gets.size === 0)
       ? []
       : pickNotes(lineup, plan, request, support).map((note) => `  (${note})`)),
     ...(!isOff && without.length > 0 && takers.length > 0

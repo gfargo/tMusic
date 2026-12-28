@@ -451,6 +451,26 @@ test('parts typed in --midi are all the jam listens to', async (t) => {
   const none = await shared(['band'], { midi: 'auto:pads' }, [])
   t.true(none.commands.every((line) => line.endsWith('--midi off')))
   t.regex(none.midi[0]!, /off, as no app here that could play them/v)
+
+  // One picked by name isn't replaced, and the summary names it.
+  const picked = await shared(
+    ['band'],
+    { midi: 'auto:keys', midiKeys: 'bass' },
+    ['tsynth']
+  )
+  t.true(picked.commands.every((line) => line.endsWith('--midi off')))
+  t.is(
+    picked.midi[1],
+    "  (--midi-keys bass can't be met: tBass can't listen to only part of a controller in this version, so no app gets the keys)"
+  )
+
+  // Every part is the whole controller, which needs no splitting.
+  const all = await shared(
+    ['band'],
+    { midi: 'auto:keys+pads+knobs+faders+buttons' },
+    []
+  )
+  t.is(all.commands[2], 'tsynth --sync --midi auto')
 })
 
 test('parts after -- go to every app that can take them', async (t) => {

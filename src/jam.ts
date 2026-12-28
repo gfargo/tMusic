@@ -518,7 +518,8 @@ const midiAgain = (
     }
   }
 
-  // Picking an app for the keys turns MIDI back on after a jam without it.
+  // Picking an app turns MIDI back on after a jam without it, or without the
+  // parts it's picked for.
   const midi =
     typed.midi ??
     midiForPicks(
