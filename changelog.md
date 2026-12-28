@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/gfargo/tMusic/compare/v0.1.1...v0.2.0) (2026-12-28)
+
+
+### 🌟 New Features
+
+* give one app in the jam the MIDI keyboard ([#7](https://github.com/gfargo/tMusic/issues/7)) ([538f96a](https://github.com/gfargo/tMusic/commit/538f96ade47bdc000229fae88023898fcaae8ce8))
+* share a MIDI controller out, with keys, pads and knobs to an app each ([#10](https://github.com/gfargo/tMusic/issues/10)) ([ba5d411](https://github.com/gfargo/tMusic/commit/ba5d41171e4da312a33e7ae42049276258309495))
+
+
+### 🐞 Bug Fixes
+
+* start tBand again, not the band preset, with tmusic again ([#9](https://github.com/gfargo/tMusic/issues/9)) ([bbea1cc](https://github.com/gfargo/tMusic/commit/bbea1cc4be89aa05d247f8452004005f14c9c582))
+
 ## [0.1.1](https://github.com/gfargo/tMusic/compare/v0.1.0...v0.1.1) (2026-12-20)
 
 
