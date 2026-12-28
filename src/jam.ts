@@ -23,7 +23,7 @@ import {
   writeLastJam,
   type LastJam,
 } from './last.js'
-import { jamApps, PRESETS, readLineup, type Lineup } from './lineup.js'
+import { appWord, jamApps, PRESETS, readLineup, type Lineup } from './lineup.js'
 import {
   MIDI_OFF,
   midiDevices,
@@ -539,7 +539,7 @@ export const againJam = async (
 
   const { jam } = read
   const request: JamRequest = {
-    words: jam.apps,
+    words: jam.apps.map((name) => appWord(name)),
     fx: typed.fx ?? jam.fx,
     tmux: typed.tmux ?? jam.tmux,
     open: typed.open ?? jam.open,
