@@ -60,53 +60,6 @@ const panesOf = (run: ReturnType<typeof systemTmux>['run'], target: string) =>
       }
     })
 
-real('tmux lays the panes out as planned, each at its minimum or more', (t) => {
-  const { runner, tmux, close } = server('layout')
-  try {
-    const apps = ['drums', 'bass', 'synth'].map((name) => appNamed(name))
-    const fx = appNamed('fx')
-    const started = tmux.start(
-      [...apps, fx].map((app) => ({
-        title: app.title,
-        command: ['sleep', '30'],
-      })),
-      {
-        inside: false,
-        size: { columns: 200, rows: 50 },
-        layoutFor(size) {
-          const plan = planLayout(size, apps, fx, 'top')
-          return plan.ok ? plan.layout : undefined
-        },
-      }
-    )
-    t.false('tooSmall' in started)
-    if ('tooSmall' in started) {
-      return
-    }
-
-    t.is(started.session, 'tmusic')
-    t.true(tmux.hasSession('tmusic'))
-    const panes = panesOf(runner.run, started.windowId)
-    t.deepEqual(
-      panes.map((pane) => pane.title),
-      ['tFx', 'tDrums', 'tBass', 'tSynth']
-    )
-    // TFx is a strip along the top, as short as it can draw in.
-    t.like(panes[0], { width: 200, height: 18, x: 0, y: 0 })
-    for (const pane of panes) {
-      const app = [...apps, fx].find((each) => each.title === pane.title)!
-      t.true(pane.width >= app.minColumns, `${pane.title} width ${pane.width}`)
-      t.true(pane.height >= app.minRows, `${pane.title} height ${pane.height}`)
-      t.is(pane.command, 'sleep')
-    }
-
-    t.true(tmux.stop(started))
-    t.false(tmux.hasSession('tmusic'))
-  } finally {
-    close()
-  }
-})
-
 const waitFor = async (check: () => boolean, seconds = 15) => {
   for (let tries = 0; tries < seconds * 10 && !check(); tries++) {
     // eslint-disable-next-line no-await-in-loop
@@ -117,6 +70,70 @@ const waitFor = async (check: () => boolean, seconds = 15) => {
 
   return check()
 }
+
+real(
+  'tmux lays the panes out as planned, each at its minimum or more',
+  async (t) => {
+    const { runner, tmux, close } = server('layout')
+    try {
+      const apps = ['drums', 'bass', 'synth'].map((name) => appNamed(name))
+      const fx = appNamed('fx')
+      const started = tmux.start(
+        [...apps, fx].map((app) => ({
+          title: app.title,
+          command: ['sleep', '30'],
+        })),
+        {
+          inside: false,
+          size: { columns: 200, rows: 50 },
+          layoutFor(size) {
+            const plan = planLayout(size, apps, fx, 'top')
+            return plan.ok ? plan.layout : undefined
+          },
+        }
+      )
+      t.false('tooSmall' in started)
+      if ('tooSmall' in started) {
+        return
+      }
+
+      t.is(started.session, 'tmusic')
+      t.true(tmux.hasSession('tmusic'))
+      const panes = panesOf(runner.run, started.windowId)
+      t.deepEqual(
+        panes.map((pane) => pane.title),
+        ['tFx', 'tDrums', 'tBass', 'tSynth']
+      )
+      // TFx is a strip along the top, as short as it can draw in.
+      t.like(panes[0], { width: 200, height: 18, x: 0, y: 0 })
+      for (const pane of panes) {
+        const app = [...apps, fx].find((each) => each.title === pane.title)!
+        t.true(
+          pane.width >= app.minColumns,
+          `${pane.title} width ${pane.width}`
+        )
+        t.true(
+          pane.height >= app.minRows,
+          `${pane.title} height ${pane.height}`
+        )
+      }
+
+      // Until a pane has started its command, tmux gives its own name for it.
+      t.true(
+        await waitFor(() =>
+          panesOf(runner.run, started.windowId).every(
+            (pane) => pane.command === 'sleep'
+          )
+        )
+      )
+
+      t.true(tmux.stop(started))
+      t.false(tmux.hasSession('tmusic'))
+    } finally {
+      close()
+    }
+  }
+)
 
 const lines = (file: string): string[] =>
   fs.existsSync(file)
@@ -170,9 +187,11 @@ real(
       t.true(await waitFor(() => lines(log).length > 0))
       t.deepEqual(lines(log), ['tdrums --sync --output none --tempo 100'])
       t.true(
-        runner
-          .run(['capture-pane', '-p', '-t', 'tmusic:0.1'])
-          .stdout.includes('Waiting for tDrums to start the beat...')
+        await waitFor(() =>
+          runner
+            .run(['capture-pane', '-p', '-t', 'tmusic:0.1'])
+            .stdout.includes('Waiting for tDrums to start the beat...')
+        )
       )
 
       // Once the leader's socket is there, the others start, without the tempo.
