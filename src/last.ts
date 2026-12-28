@@ -19,10 +19,13 @@ export type LastJam = {
   readonly fxAt: FxPlace
   readonly tempo?: string
   /**
-  `--midi` and `--midi-keys` as typed, when they were.
+  `--midi`, `--midi-keys`, `--midi-pads` and `--midi-knobs` as typed, when
+  they were.
   */
   readonly midi?: string
   readonly midiKeys?: string
+  readonly midiPads?: string
+  readonly midiKnobs?: string
   /**
   The flags from after `--`, as typed (the tempo is kept on its own).
   */
@@ -96,7 +99,7 @@ export const parseLastJam = (value: unknown): LastJam | undefined => {
     isStringList(jam['passThrough']) &&
     typeof jam['tmux'] === 'boolean' &&
     typeof jam['open'] === 'boolean' &&
-    ['tempo', 'midi', 'midiKeys'].every(
+    ['tempo', 'midi', 'midiKeys', 'midiPads', 'midiKnobs'].every(
       (name) => jam[name] === undefined || typeof jam[name] === 'string'
     )
   if (!lineupOk || !flagsOk || jam['version'] !== 1) {
@@ -149,6 +152,8 @@ export const jamWords = (jam: LastJam): string[] => [
   ...(jam.tempo === undefined ? [] : ['--tempo', jam.tempo]),
   ...(jam.midi === undefined ? [] : ['--midi', jam.midi]),
   ...(jam.midiKeys === undefined ? [] : ['--midi-keys', jam.midiKeys]),
+  ...(jam.midiPads === undefined ? [] : ['--midi-pads', jam.midiPads]),
+  ...(jam.midiKnobs === undefined ? [] : ['--midi-knobs', jam.midiKnobs]),
   ...(jam.tmux ? [] : ['--no-tmux']),
   ...(jam.passThrough.length > 0 ? ['--', ...jam.passThrough] : []),
 ]

@@ -44,9 +44,12 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
     --no-fx         Leave tFx out (it joins every jam otherwise)
     --fx-at         Where tFx goes: auto (default), side or top
     --midi          MIDI devices for the jam: auto (default: every one), off, or
-                    part of a device's name, such as --midi launchkey.
+                    part of a device's name, such as --midi launchkey. Add
+                    parts to listen to only those: --midi launchkey:keys+pads.
                     --no-midi is the same as --midi off
-    --midi-keys     The app they play, such as --midi-keys bass (see MIDI)
+    --midi-keys     The app the keys play, such as --midi-keys bass (see MIDI)
+    --midi-pads     The app the drum pads play
+    --midi-knobs    The app the knobs, faders and buttons move
     --no-tmux       Print one command per terminal instead of using tmux
     --open          Open each app in a tab of its own instead: kitty,
                     WezTerm, iTerm2 or macOS Terminal
@@ -59,12 +62,19 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
       $ tmusic band -- --tempo 110 --output sox
 
   MIDI
-    One app plays from your MIDI keyboard, pads and knobs too, and the
-    others start with --midi off, so a key never plays two apps at once.
-    It's the first of these in the jam: piano, synth, bass, band, sampler,
-    drums. An app whose version has no --midi starts without it. --midi
-    after -- gives every app the same devices instead:
+    Your MIDI controller is shared out, so a key never plays two apps at
+    once. The keys go to the first of these in the jam: piano, synth, bass,
+    band, sampler, drums. The pads go to tDrums, or tSampler without it,
+    and the knobs, faders and buttons to tFx. What has no such app stays
+    with the keys. The other apps start with --midi off.
+
+    Sharing takes apps whose own --help shows parts for --midi, such as
+    auto:pads. Until the app with the keys does, it gets the whole
+    controller, as it does on Windows, where only one app can open it. An
+    app whose version has no --midi starts without it. --midi after --
+    gives every app the same devices instead:
       $ tmusic band --midi-keys bass
+      $ tmusic band --midi launchkey:pads
       $ tmusic band -- --midi auto
 
   tmux
@@ -152,6 +162,7 @@ const deps: JamDeps = {
   syncAddress: syncAddress(),
   prepareSync,
   askMidi,
+  platform: process.platform,
   runCommand: (argv) =>
     spawnSync(argv[0]!, argv.slice(1), { stdio: 'inherit' }).status ?? 1,
   environment: process.env,
@@ -169,6 +180,8 @@ const request = (words: readonly string[]): JamRequest => ({
     midi: (flags.midi as string | false) === false ? MIDI_OFF : flags.midi,
   }),
   ...(typeof flags.midiKeys === 'string' && { midiKeys: flags.midiKeys }),
+  ...(typeof flags.midiPads === 'string' && { midiPads: flags.midiPads }),
+  ...(typeof flags.midiKnobs === 'string' && { midiKnobs: flags.midiKnobs }),
   passThrough,
   dryRun: flags.dryRun === true,
 })

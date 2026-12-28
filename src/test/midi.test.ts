@@ -3,7 +3,7 @@ import path from 'node:path'
 import test from 'ava'
 import { againJam, startJam, type JamRequest } from '../jam.js'
 import { readLastJam } from '../last.js'
-import { askMidi, helpHasMidi } from '../midi.js'
+import { askMidi, readMidi, readMidiHelp } from '../midi.js'
 import { fakeDeps, fakeTmux, temporaryFolder } from './fakes.js'
 
 const ALL = ['tdrums', 'tpiano', 'tbass', 'tband', 'tsampler', 'tsynth', 'tfx']
@@ -15,9 +15,9 @@ commands it prints and what it says of MIDI.
 const printed = async (
   words: string[],
   more: Partial<JamRequest> = {},
-  midi: string[] = ALL
+  { midi = ALL, parts = [] as string[], windows = false } = {}
 ) => {
-  const fake = fakeDeps({ installed: ALL, midi })
+  const fake = fakeDeps({ installed: ALL, midi, parts, windows })
   const code = await startJam(
     { words, passThrough: [], tmux: false, ...more },
     fake.deps
@@ -29,7 +29,9 @@ const printed = async (
     commands: lines
       .filter((line) => /^ {2}\d\. /v.test(line))
       .map((line) => line.slice(5)),
-    midi: lines.filter((line) => /midi/iv.test(line) && !/^ {2}\d/v.test(line)),
+    midi: lines.filter(
+      (line) => /midi|controller/iv.test(line) && !/^ {2}\d/v.test(line)
+    ),
   }
 }
 
@@ -133,7 +135,11 @@ test('what cannot be met is refused before anything is asked or started', async 
 })
 
 test('an app without --midi is not given it, and the next one plays', async (t) => {
-  const { commands, midi } = await printed(['band'], {}, ['tbass', 'tfx'])
+  const { commands, midi } = await printed(
+    ['band'],
+    {},
+    { midi: ['tbass', 'tfx'] }
+  )
   t.deepEqual(commands, [
     'tdrums --sync',
     'tbass --sync --midi auto',
@@ -152,7 +158,7 @@ test('no app with --midi: a jam as before, even with --midi after --', async (t)
     const { code, commands, midi } = await printed(
       ['rhythm'],
       { passThrough },
-      []
+      { midi: [] }
     )
     t.is(code, 0)
     t.deepEqual(commands, ['tdrums --sync', 'tbass --sync', 'tfx --sync'])
@@ -163,9 +169,13 @@ test('no app with --midi: a jam as before, even with --midi after --', async (t)
 })
 
 test('an app picked for the keys that has no --midi is not replaced', async (t) => {
-  const { commands, midi } = await printed(['rhythm'], { midiKeys: 'bass' }, [
-    'tdrums',
-  ])
+  const { commands, midi } = await printed(
+    ['rhythm'],
+    { midiKeys: 'bass' },
+    {
+      midi: ['tdrums'],
+    }
+  )
   t.deepEqual(commands, [
     'tdrums --sync --midi off',
     'tbass --sync',
@@ -183,7 +193,8 @@ test('an app that cannot be asked starts without --midi, and that is said', asyn
     { words: ['rhythm'], passThrough: [], tmux: false },
     {
       ...deps,
-      askMidi: async ([bin]) => (bin?.endsWith('/tbass') ? undefined : true),
+      askMidi: async ([bin]) =>
+        bin?.endsWith('/tbass') ? undefined : 'devices',
     }
   )
   const text = out.join('\n')
@@ -268,10 +279,16 @@ test('again takes MIDI typed now over the choice kept', async (t) => {
 })
 
 test('an app is asked by its help', async (t) => {
-  t.true(helpHasMidi('  Options\n    --sync   In time\n    --midi   Keyboards'))
-  t.true(helpHasMidi('--midi <device>'))
-  t.false(helpHasMidi('    --midi-file   Save here'))
-  t.false(helpHasMidi('    --export      Save as MIDI, like --midi elsewhere'))
+  t.is(
+    readMidiHelp('  Options\n    --sync   In time\n    --midi   Keyboards'),
+    'devices'
+  )
+  t.is(readMidiHelp('--midi <device>'), 'devices')
+  t.is(readMidiHelp('    --midi-file   Save here'), 'none')
+  t.is(
+    readMidiHelp('    --export   Save as MIDI, like --midi elsewhere'),
+    'none'
+  )
 
   const folder = temporaryFolder()
   const app = (name: string, script: string): string => {
@@ -281,8 +298,8 @@ test('an app is asked by its help', async (t) => {
   }
 
   const newer = app('newer', '[ "$1" = --help ] && echo "  --midi  Devices"')
-  t.true(await askMidi([newer], 'installed'))
-  t.false(await askMidi([app('older', 'echo "  --sync"')], 'installed'))
+  t.is(await askMidi([newer], 'installed'), 'devices')
+  t.is(await askMidi([app('older', 'echo "  --sync"')], 'installed'), 'none')
   t.is(
     await askMidi([app('broken', 'echo "  --midi"; exit 1')], 'installed'),
     undefined
@@ -294,4 +311,252 @@ test('an app is asked by its help', async (t) => {
   const from = Date.now()
   t.is(await askMidi([stuck], 'npx', 0.2), undefined)
   t.true(Date.now() - from < 6000)
+})
+
+/**
+The same, with every app able to listen to parts of a controller, or only
+the ones named; the rest take whole devices.
+*/
+const shared = async (
+  words: string[],
+  more: Partial<JamRequest> = {},
+  parts: string[] = ALL,
+  windows = false
+) => printed(words, more, { parts, windows })
+
+test('the keys, pads and knobs go to an app each', async (t) => {
+  const { commands, midi } = await shared(['band'])
+  t.deepEqual(commands, [
+    'tdrums --sync --midi auto:pads',
+    'tbass --sync --midi off',
+    'tsynth --sync --midi auto:keys',
+    'tfx --sync --midi auto:knobs+faders+buttons',
+  ])
+  t.deepEqual(midi, [
+    '  MIDI: from every MIDI device, the keys go to tSynth; the pads to tDrums; the knobs, faders and buttons to tFx, and the other apps have it off. --midi-keys, --midi-pads and --midi-knobs pick other apps',
+  ])
+})
+
+test('a part with no app of its own stays with the keys', async (t) => {
+  const values = async (words: string[], more: Partial<JamRequest> = {}) => {
+    const { commands } = await shared(words, more)
+    return commands.map((line) => line.replaceAll(/ --sync| --midi/gv, ''))
+  }
+
+  t.deepEqual(await values(['keys']), [
+    'tpiano auto:keys+pads',
+    'tsynth off',
+    'tfx auto:knobs+faders+buttons',
+  ])
+  t.deepEqual(await values(['keys'], { fx: false }), [
+    'tpiano auto',
+    'tsynth off',
+  ])
+  t.deepEqual(await values(['drums']), [
+    'tdrums auto:keys+pads',
+    'tfx auto:knobs+faders+buttons',
+  ])
+  t.deepEqual(await values(['beats']), [
+    'tdrums auto:pads',
+    'tsampler auto:keys',
+    'tfx auto:knobs+faders+buttons',
+  ])
+  t.deepEqual(await values(['synth', 'sampler'], { fx: false }), [
+    'tsynth auto:keys+knobs+faders+buttons',
+    'tsampler auto:pads',
+  ])
+})
+
+test('each part goes to the app picked for it', async (t) => {
+  const { commands, midi } = await shared(['band'], {
+    midi: 'Launchkey 49',
+    midiKeys: 'bass',
+    midiPads: 'synth',
+    midiKnobs: 'tBass',
+  })
+  t.deepEqual(commands, [
+    'tdrums --sync --midi off',
+    "tbass --sync --midi 'Launchkey 49:keys+knobs+faders+buttons'",
+    "tsynth --sync --midi 'Launchkey 49:pads'",
+    'tfx --sync --midi off',
+  ])
+  t.is(midi.length, 1)
+
+  for (const [more, problem] of [
+    [{ midiPads: 'fx' }, /--midi-pads must .*: tFx has no pads to play/v],
+    [{ midiPads: 'piano' }, /tPiano isn't in this jam/v],
+    [{ midiKnobs: 'kazoo' }, /\(drums, bass, synth, fx\): there's no app/v],
+    [{ midiKnobs: 'fx', fx: false }, /tFx isn't in this jam/v],
+    [
+      { midiPads: 'drums', passThrough: ['--midi', 'auto'] },
+      /can't be used with --midi-pads before it/v,
+    ],
+    [{ midi: 'auto:drums' }, /can only listen to keys, pads, .* auto:drums/v],
+  ] as const) {
+    // eslint-disable-next-line no-await-in-loop
+    const { code, errors } = await shared(['band'], more)
+    t.is(code, 2)
+    t.regex(errors.join('\n'), problem)
+  }
+})
+
+test('parts never go to an app that would read them as a name', async (t) => {
+  // The app with the keys can't leave the pads alone, so no one else plays.
+  const keys = await shared(['band'], {}, ['tdrums', 'tfx'])
+  t.deepEqual(keys.commands, [
+    'tdrums --sync --midi off',
+    'tbass --sync --midi off',
+    'tsynth --sync --midi auto',
+    'tfx --sync --midi off',
+  ])
+  t.deepEqual(keys.midi.slice(1), [
+    "  (tSynth can't listen to only part of a controller in this version, so tSynth gets the pads and knobs)",
+  ])
+
+  const pads = await shared(['band'], { midiPads: 'drums' }, ['tsynth', 'tfx'])
+  t.deepEqual(pads.commands, [
+    'tdrums --sync --midi off',
+    'tbass --sync --midi off',
+    'tsynth --sync --midi auto:keys+pads',
+    'tfx --sync --midi auto:knobs+faders+buttons',
+  ])
+  t.is(
+    pads.midi[1],
+    "  (--midi-pads drums can't be met: tDrums can't listen to only part of a controller in this version, so tSynth gets the pads)"
+  )
+})
+
+test('parts typed in --midi are all the jam listens to', async (t) => {
+  const { commands, midi } = await shared(['band'], {
+    midi: 'launchkey:Pads+knobs',
+    midiKeys: 'bass',
+  })
+  t.deepEqual(commands, [
+    'tdrums --sync --midi launchkey:pads',
+    'tbass --sync --midi off',
+    'tsynth --sync --midi off',
+    'tfx --sync --midi launchkey:knobs',
+  ])
+  t.true(
+    midi.includes(
+      '  (--midi-keys goes unused, as --midi launchkey:pads+knobs leaves the keys out)'
+    )
+  )
+
+  // An app that can take them plays them, whoever else can't.
+  const some = await shared(['band'], { midi: ':keys' }, ['tbass'])
+  t.is(some.commands[1], 'tbass --sync --midi auto:keys')
+  t.is(some.commands[2], 'tsynth --sync --midi off')
+
+  const none = await shared(['band'], { midi: 'auto:pads' }, [])
+  t.true(none.commands.every((line) => line.endsWith('--midi off')))
+  t.regex(none.midi[0]!, /off, as no app here that could play them/v)
+
+  // One picked by name isn't replaced, and the summary names it.
+  const picked = await shared(
+    ['band'],
+    { midi: 'auto:keys', midiKeys: 'bass' },
+    ['tsynth']
+  )
+  t.true(picked.commands.every((line) => line.endsWith('--midi off')))
+  t.is(
+    picked.midi[1],
+    "  (--midi-keys bass can't be met: tBass can't listen to only part of a controller in this version, so no app gets the keys)"
+  )
+
+  // Every part is the whole controller, which needs no splitting.
+  const all = await shared(
+    ['band'],
+    { midi: 'auto:keys+pads+knobs+faders+buttons' },
+    []
+  )
+  t.is(all.commands[2], 'tsynth --sync --midi auto')
+})
+
+test('parts after -- go to every app that can take them', async (t) => {
+  const { commands, midi } = await shared(
+    ['rhythm'],
+    { passThrough: ['--midi', 'auto:keys'] },
+    ['tbass']
+  )
+  t.deepEqual(commands, [
+    'tdrums --sync --midi off',
+    'tbass --sync --midi auto:keys',
+    'tfx --sync --midi off',
+  ])
+  t.regex(midi[0]!, /tBass listens to the keys of every MIDI device/v)
+})
+
+test('on Windows one app gets it all, as only one can open a device', async (t) => {
+  const { commands, midi } = await shared(['band'], {}, ALL, true)
+  t.deepEqual(commands, [
+    'tdrums --sync --midi off',
+    'tbass --sync --midi off',
+    'tsynth --sync --midi auto',
+    'tfx --sync --midi off',
+  ])
+  t.is(midi.length, 1)
+
+  const pads = await shared(
+    ['band'],
+    { midi: 'auto:pads+knobs', midiKnobs: 'fx' },
+    ALL,
+    true
+  )
+  t.is(pads.commands[0], 'tdrums --sync --midi auto:pads+knobs')
+  t.is(pads.commands.filter((line) => line.endsWith(' off')).length, 3)
+  t.is(
+    pads.midi[1],
+    "  (--midi-knobs fx can't be met: only one app can open a MIDI device on Windows, so tDrums gets the knobs)"
+  )
+})
+
+test('again keeps the apps picked, and a new pick beats what --midi left out', async (t) => {
+  const kept = await again({
+    midi: 'auto:pads',
+    midiPads: 'synth',
+    midiKnobs: 'fx',
+  })
+  t.is(
+    kept.line,
+    'Again: tmusic drums bass synth --midi auto:pads --midi-pads synth --midi-knobs fx --no-tmux'
+  )
+  t.like(kept.kept, { midi: 'auto:pads', midiPads: 'synth', midiKnobs: 'fx' })
+
+  const picked = await again({ midi: 'launchkey:pads' }, { midiKeys: 'bass' })
+  t.is(
+    picked.line,
+    'Again: tmusic drums bass synth --midi launchkey --midi-keys bass --no-tmux'
+  )
+})
+
+test('a setting is read as the apps read it', (t) => {
+  t.deepEqual(readMidi('OFF'), { device: 'off' })
+  t.deepEqual(readMidi('off:pads'), { device: 'off' })
+  t.deepEqual(readMidi('AUTO:pads+KEYS'), {
+    device: 'auto',
+    only: ['keys', 'pads'],
+  })
+  // ALSA's names have colons of their own.
+  for (const name of [
+    'Launchkey MK3 49:Launchkey MK3 49 MIDI 1 24:0',
+    'launchkey:pads+lights',
+    'launchkey:',
+  ]) {
+    t.deepEqual(readMidi(name), { device: name })
+  }
+})
+
+test('help shows parts only in the lines of --midi itself', (t) => {
+  t.is(
+    readMidiHelp(
+      '    --midi   Devices: auto, off or a name, and\n             parts of it, as in\n             --midi auto:pads\n    --mute   Quiet'
+    ),
+    'parts'
+  )
+  t.is(
+    readMidiHelp('    --midi   Devices\n    --other  Not --midi auto:pads'),
+    'devices'
+  )
+  t.is(readMidiHelp('  --midi  Devices\n\n  Or auto:pads'), 'devices')
 })

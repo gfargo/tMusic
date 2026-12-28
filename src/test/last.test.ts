@@ -52,6 +52,7 @@ test('no file, or one that is not a jam', (t) => {
   t.is(parseLastJam({ ...jam, apps: [] }), undefined)
   t.is(parseLastJam({ ...jam, fxAt: 'left' }), undefined)
   t.is(parseLastJam({ ...jam, midi: 1 }), undefined)
+  t.is(parseLastJam({ ...jam, midiPads: 1 }), undefined)
   t.is(parseLastJam({ ...jam, version: 2 }), undefined)
   t.is(parseLastJam({ ...jam, running: { session: 'tmusic' } }), undefined)
   t.deepEqual(parseLastJam(jam), jam)

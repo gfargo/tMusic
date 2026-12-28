@@ -25,12 +25,13 @@ import {
 } from './last.js'
 import { appWord, jamApps, PRESETS, readLineup, type Lineup } from './lineup.js'
 import {
-  MIDI_OFF,
-  midiDevices,
+  MIDI_PICKS,
+  midiForPicks,
   midiLines,
   midiProblem,
   planMidi,
   type AskMidi,
+  type MidiPick,
   type MidiRequest,
   type MidiSupport,
 } from './midi.js'
@@ -57,13 +58,16 @@ export type JamRequest = {
   */
   readonly tempo?: string
   /**
-  Tmusic's own `--midi`: the devices the jam listens to.
+  Tmusic's own `--midi`: the devices the jam listens to, and maybe only some
+  parts of them.
   */
   readonly midi?: string
   /**
-  The app that plays the keys.
+  The apps that get the keys, the pads and the knobs.
   */
   readonly midiKeys?: string
+  readonly midiPads?: string
+  readonly midiKnobs?: string
   readonly passThrough: readonly string[]
   readonly dryRun?: boolean
 }
@@ -98,9 +102,10 @@ export type JamDeps = {
   */
   readonly prepareSync: () => Promise<'free' | 'playing'>
   /**
-  Whether an app takes `--midi`, from the app itself.
+  What an app takes in `--midi`, from the app itself.
   */
   readonly askMidi: AskMidi
+  readonly platform: NodeJS.Platform
   /**
   Run a command to the end, for opening tabs.
   */
@@ -360,7 +365,7 @@ const tmuxJam = async (jam: Jam): Promise<ExitCode> => {
 }
 
 /**
-Ask every app in the jam whether it takes `--midi`, all at once.
+Ask every app in the jam what it takes in `--midi`, all at once.
 */
 const midiSupport = async (
   lineup: Lineup,
@@ -388,6 +393,19 @@ const midiSupport = async (
 }
 
 /**
+The apps picked for parts of a controller, without the ones not picked.
+*/
+const midiPicks = (
+  from: Readonly<Partial<Record<MidiPick, string>>>
+): Partial<Record<MidiPick, string>> =>
+  Object.fromEntries(
+    MIDI_PICKS.filter((pick) => from[pick] !== undefined).map((pick) => [
+      pick,
+      from[pick],
+    ])
+  )
+
+/**
 Start a jam: in tmux when it's there, otherwise by printing (or, with
 `--open`, opening) one command per terminal.
 */
@@ -413,7 +431,7 @@ export const startJam = async (
   const { midi: everyApp, rest: passThrough } = takeMidi(fromDashes.rest)
   const midi: MidiRequest = {
     midi: request.midi,
-    midiKeys: request.midiKeys,
+    ...midiPicks(request),
     everyApp,
   }
   const wrongMidi = midiProblem(lineup, midi)
@@ -423,7 +441,7 @@ export const startJam = async (
   }
 
   const support = await midiSupport(lineup, deps)
-  const midiPlan = planMidi(lineup, midi, support)
+  const midiPlan = planMidi(lineup, midi, support, deps.platform)
   const commands = appCommands(lineup, {
     passThrough,
     tempo,
@@ -456,7 +474,7 @@ export const startJam = async (
       fxAt: request.fxAt ?? 'auto',
       ...(tempo !== undefined && { tempo }),
       ...(request.midi !== undefined && { midi: request.midi }),
-      ...(request.midiKeys !== undefined && { midiKeys: request.midiKeys }),
+      ...midiPicks(request),
       passThrough: fromDashes.rest,
       tmux: request.tmux !== false,
       open: request.open === true,
@@ -486,28 +504,32 @@ each was typed, so the two never meet as a contradiction.
 const midiAgain = (
   typed: Omit<JamRequest, 'words'>,
   jam: LastJam
-): Pick<JamRequest, 'midi' | 'midiKeys' | 'passThrough'> => {
+): Pick<JamRequest, 'midi' | MidiPick | 'passThrough'> => {
   const passThrough =
     typed.passThrough.length > 0 ? typed.passThrough : jam.passThrough
-  const typedHere = (typed.midi ?? typed.midiKeys) !== undefined
+  const typedPicks = midiPicks(typed)
+  const typedHere =
+    typed.midi !== undefined || Object.keys(typedPicks).length > 0
   if (takeMidi(typed.passThrough).midi !== undefined) {
     return {
       ...(typed.midi !== undefined && { midi: typed.midi }),
-      ...(typed.midiKeys !== undefined && { midiKeys: typed.midiKeys }),
+      ...typedPicks,
       passThrough,
     }
   }
 
-  // Picking an app for the keys turns MIDI back on after a jam without it.
-  const keptMidi =
-    typed.midiKeys !== undefined && midiDevices(jam.midi ?? '') === MIDI_OFF
-      ? undefined
-      : jam.midi
-  const midi = typed.midi ?? keptMidi
-  const midiKeys = typed.midiKeys ?? jam.midiKeys
+  // Picking an app turns MIDI back on after a jam without it, or without the
+  // parts it's picked for.
+  const midi =
+    typed.midi ??
+    midiForPicks(
+      jam.midi,
+      MIDI_PICKS.filter((pick) => typed[pick] !== undefined)
+    )
   return {
     ...(midi !== undefined && { midi }),
-    ...(midiKeys !== undefined && { midiKeys }),
+    ...midiPicks(jam),
+    ...typedPicks,
     passThrough: typedHere ? takeMidi(passThrough).rest : passThrough,
   }
 }
@@ -552,16 +574,18 @@ export const againJam = async (
     ...midiAgain(typed, jam),
     dryRun: typed.dryRun,
   }
-  const { midi: _, midiKeys: __, ...kept } = jam
   const words = jamWords({
-    ...kept,
+    version: jam.version,
+    apps: jam.apps,
+    open: jam.open,
+    startedAt: jam.startedAt,
     fx: request.fx ?? jam.fx,
     fxAt: request.fxAt ?? jam.fxAt,
     tmux: request.tmux ?? jam.tmux,
     passThrough: request.passThrough,
     ...(request.tempo !== undefined && { tempo: request.tempo }),
     ...(request.midi !== undefined && { midi: request.midi }),
-    ...(request.midiKeys !== undefined && { midiKeys: request.midiKeys }),
+    ...midiPicks(request),
   })
   deps.out(`Again: tmusic ${shellLine(words)}${request.open ? ' --open' : ''}`)
   return startJam(request, deps)

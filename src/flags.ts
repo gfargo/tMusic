@@ -9,10 +9,13 @@ export const FLAGS = {
   tempo: { type: 'number', shortFlag: 't' },
   // `--no-fx` turns it off.
   fx: { type: 'boolean' },
-  // Which devices, as the apps read it: `auto`, `off` or part of a name.
+  // Which devices, as the apps read it: `auto`, `off` or part of a name, and
+  // after a colon the parts of them.
   midi: { type: 'string' },
-  // The app that plays the keys.
+  // The apps that get the keys, the pads and the knobs.
   midiKeys: { type: 'string' },
+  midiPads: { type: 'string' },
+  midiKnobs: { type: 'string' },
   // `--no-tmux` turns it off.
   tmux: { type: 'boolean' },
   open: { type: 'boolean' },
