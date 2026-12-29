@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/gfargo/tMusic/compare/v0.3.0...v0.4.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* let tSampler take turns at the controller ([#17](https://github.com/gfargo/tMusic/issues/17)) ([7fbae00](https://github.com/gfargo/tMusic/commit/7fbae008d5480674c76328d9ee3a0fae887f02a0))
+
 ## [0.3.0](https://github.com/gfargo/tMusic/compare/v0.2.1...v0.3.0) (2026-12-29)
 
 
