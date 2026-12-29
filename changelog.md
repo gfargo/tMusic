@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/gfargo/tMusic/compare/v0.4.0...v0.4.1) (2026-12-29)
+
+
+### 📝 Documentation
+
+* a zoomed window stays zoomed as you switch apps ([#19](https://github.com/gfargo/tMusic/issues/19)) ([e4a7ccf](https://github.com/gfargo/tMusic/commit/e4a7ccf81d245da95bca15ebc1a78860a1338310))
+
 ## [0.4.0](https://github.com/gfargo/tMusic/compare/v0.3.0...v0.4.0) (2026-12-29)
 
 
