@@ -18,6 +18,7 @@ import {
 } from './jam.js'
 import type { FxPlace } from './layout.js'
 import { lastJamPath } from './last.js'
+import { lightsCommand } from './lights.js'
 import { PRESETS } from './lineup.js'
 import { askMidi, MIDI_OFF } from './midi.js'
 import { systemTmux, Tmux } from './tmux.js'
@@ -30,6 +31,8 @@ const help = `
     $ tmusic list               The presets and the apps
     $ tmusic again              Start the last jam again, as it was
     $ tmusic stop               End the jam running in tmux
+    $ tmusic lights on|off      Let the apps use a controller's screen and
+                                pad lights, or not (see MIDI)
 
   Apps
     drums, piano, bass, band, sampler, synth and fx, or their commands
@@ -81,6 +84,9 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
       $ tmusic band --midi-keys bass
       $ tmusic band --midi launchkey:pads
       $ tmusic band -- --midi auto
+
+    A Launchkey MK3 shows the app being played on its screen and colors its
+    pads. tmusic lights off leaves it alone, such as for a DAW.
 
   tmux
     In tmux, the jam opens in a new window; otherwise in a new session
@@ -220,6 +226,24 @@ switch (command) {
       process.exitCode = stopJam(deps)
     }
 
+    break
+  }
+
+  case 'lights': {
+    if (passThrough.length > 0) {
+      console.error('tmusic lights takes no flags after --')
+      process.exitCode = 2
+      break
+    }
+
+    const { text, status } = lightsCommand(rest)
+    if (status === 0) {
+      console.log(text)
+    } else {
+      console.error(text)
+    }
+
+    process.exitCode = status
     break
   }
 
