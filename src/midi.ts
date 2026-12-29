@@ -25,7 +25,7 @@ export type MidiPart = (typeof MIDI_PARTS)[number]
 
 /**
 The word among the parts for the keys and the buttons of the app being played,
-which the track buttons pick: every app that takes it is in turn.
+which the device or track buttons pick: every app that takes it is in turn.
 */
 const ACTIVE = 'active'
 const ACTIVE_PARTS: readonly MidiPart[] = ['keys', 'buttons']
@@ -573,7 +573,7 @@ export const midiLines = (
           ? []
           : [`${partsText(always)} to ${app.title}`]
       })
-      return `from ${devicesText(device)}, the keys and buttons go to ${turns[0]!.title} first, and the track buttons switch between ${titles(turns)}${rest.map((each) => `; ${each}`).join('')}${others}${canChoose ? '. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those' : ''}`
+      return `from ${devicesText(device)}, the keys and buttons go to ${turns[0]!.title} first, and the device or track buttons switch between ${titles(turns)}${rest.map((each) => `; ${each}`).join('')}${others}${canChoose ? '. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those' : ''}`
     }
 
     if (gets.size === 1 && first[1].length === MIDI_PARTS.length) {

@@ -67,8 +67,9 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
 
   MIDI
     Your MIDI controller is shared out, so a key never plays two apps at
-    once. The keys play one app at a time, and the track buttons switch to
-    the next one. The first is the first of these in the jam: piano, synth,
+    once. The keys play one app at a time. Device Select and Device Lock
+    switch to the one before and after, or the track buttons on a controller
+    without those. The first is the first of these in the jam: piano, synth,
     bass, band, sampler, drums. Play, stop, record and loop work the app
     being played, and stop twice stops them all. The pads go to tDrums,
     without it tSampler or tBand, and the knobs and faders to tFx.

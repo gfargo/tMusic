@@ -16,7 +16,7 @@ Start the tMusic terminal apps together, in time.
 - **A pane for each app** at least as big as the app needs, or a message saying how big a window the jam needs
 - **Installed or not**: each app runs its installed command, or the latest version through npx
 - **No tmux? No problem**: tmusic prints the command for each terminal, or opens a tab for each one in kitty, WezTerm, iTerm2 or macOS Terminal
-- **One MIDI controller for the whole jam**: its track buttons pick the app you play, record and loop work that app, the pads play tDrums and the knobs move tFx
+- **One MIDI controller for the whole jam**: its device or track buttons pick the app you play, record and loop work that app, the pads play tDrums and the knobs move tFx
 - **`tmusic again`** starts the last jam again, with its layout and flags
 
 ## Install
@@ -40,7 +40,7 @@ tmusic: tDrums, tBass, tSynth and tFx, on one beat
   tBass   installed (/usr/local/bin/tbass)
   tSynth  not installed, runs with npx -y @gfargo/tsynth@latest
   tFx     installed (/usr/local/bin/tfx)
-  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those
+  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the device or track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those
 
 Started the tmux session tmusic: tFx along the top, the others side by side below it. The others wait for tDrums to start the beat.
 Ctrl+C in a pane quits that app, and the pane closes with it.
@@ -93,12 +93,13 @@ tmusic band -- --tempo 110 --output sox
 
 The apps can each be played from a MIDI keyboard or pads, and on its own each one listens to every device. In a jam that would make one key play the piano, the bass and the synth at once, so tmusic shares your controller out: the keys and buttons play one app at a time, and the pads and knobs stay where they are.
 
-- **Track ◀ ▶** switch to the app before or after. Its tmux pane comes to the front, so the computer's keys play it too, and the headers of the others say `midi: on tbass`. If you've zoomed in on one app (the tmux prefix, then `z`), the next one comes up zoomed.
+- **Device Select and Device Lock** switch to the app before and after. On a controller without those two, **Track ◀ ▶** do. Its tmux pane comes to the front, so the computer's keys play it too, and the headers of the others say `midi: on tbass`. If you've zoomed in on one app (the tmux prefix, then `z`), the next one comes up zoomed.
 - **Going to a pane works too**: click an app's pane, or move to it with tmux's keys, and the controller plays that app. For this tmusic turns on tmux's `focus-events`, for the whole tmux server; only programs that ask for it notice. With `--open`, going to an app's tab does the same. tFx has no keys to play, so its pane leaves the controller where it is.
 - **Play, Stop, Record and Loop** work the loop of the app you're playing. Loop closes a take without recording over it. **Stop twice** stops every app.
-- **Up and down, Click, Quantise and Undo**, where your controller has them, change that app's sound (or tDrums's pattern), its click, its grid and its last layer. ▶ (scene launch) plays from the top and Stop Solo Mute mutes the app.
+- **Track ◀ ▶**, on a controller with the two device buttons, change what that app plays: the pattern in tDrums and tBass, the track in tBand and the saved set in tSampler. tPiano and tSynth have one loop each, so there they do nothing.
+- **Up and down, Click, Quantise and Undo**, where your controller has them, change that app's sound (the kit in tDrums, the slice in tSampler), its click, its grid and its last layer. ▶ (scene launch) plays from the top and Stop Solo Mute mutes the app.
 - **A Launchkey MK3 shows it all**: its screen names the app you're playing and says when it records, and its pads light up in the colors of the drums or slices they play. It goes back to normal when the jam ends. `tmusic lights off` leaves the keyboard alone from then on, such as for a DAW, and `tmusic lights on` brings it back. Update all the apps together: one older than tDrums 0.31, tBass 0.19, tSynth 0.17, tPiano 0.37, tBand 0.34 or tSampler 0.19 can't hear the pads and buttons while another uses the lights.
-- **What's looping goes on** as you switch, so you can record a bass line, press Track ▶ and play over it.
+- **What's looping goes on** as you switch, so you can record a bass line, press Device Lock and play over it.
 
 | Part                     | Goes to                                                                                               | Another app    |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- | -------------- |
@@ -111,7 +112,7 @@ The start-up summary, `--dry-run` and the printed commands all show which:
 ```text
 $ tmusic band --no-tmux
 ...
-  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those
+  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the device or track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those
 ...
   1. tdrums --sync --midi auto:pads+active
   2. tbass --sync --midi auto:active

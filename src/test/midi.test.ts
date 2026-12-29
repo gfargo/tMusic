@@ -601,7 +601,7 @@ test('the apps take turns at the keys and buttons', async (t) => {
     'tfx auto:knobs+faders',
   ])
   t.deepEqual(midi, [
-    '  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those',
+    '  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the device or track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those',
   ])
 })
 
