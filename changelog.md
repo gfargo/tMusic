@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/gfargo/tMusic/compare/v0.2.1...v0.3.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* play every app in turn from one MIDI controller ([#15](https://github.com/gfargo/tMusic/issues/15)) ([a95d023](https://github.com/gfargo/tMusic/commit/a95d02388a4c8e67da89f8481e28fde57ab971c9))
+
 ## [0.2.1](https://github.com/gfargo/tMusic/compare/v0.2.0...v0.2.1) (2026-12-28)
 
 
