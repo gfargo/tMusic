@@ -628,7 +628,7 @@ test('one app that takes turns, alone, has the buttons for good', async (t) => {
     'tsynth auto:keys+pads+buttons',
     'tfx auto:knobs+faders',
   ])
-  // The sampler doesn't, so the buttons work the drums.
+  // An older sampler doesn't, so the buttons work the drums.
   t.deepEqual(await turnValues(['beats']), [
     'tdrums auto:pads+buttons',
     'tsampler auto:keys',
@@ -718,5 +718,18 @@ test('without tDrums, the pads play the drums of tBand', async (t) => {
     'tband auto:pads+active',
     'tpiano auto:active',
     'tfx auto:knobs+faders',
+  ])
+})
+
+test('tSampler takes turns too, over --sync, from the version that can', async (t) => {
+  const { commands } = await printed(
+    ['beats'],
+    {},
+    { parts: ALL, active: [...TURNS, 'tsampler'] }
+  )
+  t.deepEqual(commands, [
+    'tdrums --sync --midi auto:pads+active',
+    'tsampler --sync --midi auto:active',
+    'tfx --sync --midi auto:knobs+faders',
   ])
 })

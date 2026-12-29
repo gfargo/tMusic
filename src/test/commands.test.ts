@@ -54,7 +54,17 @@ test('an installed app runs its own command, by full path in a pane', (t) => {
   ])
 })
 
-test('tSampler has no --sync, so it gets none and waits for no one', (t) => {
+test('tSampler gets --sync only to take turns', (t) => {
+  const words = lineup('beats')
+  const [, sampler] = appCommands(words, {
+    which: everything,
+    turns: words.apps,
+  })
+  t.deepEqual(sampler!.argv, ['tsampler', '--sync'])
+  t.true(sampler!.follows)
+})
+
+test('without turns, tSampler gets no --sync and waits for no one', (t) => {
   const [drums, sampler, fx] = appCommands(lineup('beats'), {
     which: everything,
   })

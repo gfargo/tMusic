@@ -457,6 +457,7 @@ export const startJam = async (
     tempo,
     midiFor: midiPlan.valueFor,
     playsFirst: firstToPlay(midiPlan),
+    turns: midiPlan.turns,
     which: deps.which,
   })
   const leader = commands.find((command) => command.leads)

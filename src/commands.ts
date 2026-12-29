@@ -81,6 +81,10 @@ export type CommandOptions = {
   The app to tell that a MIDI controller plays it first.
   */
   readonly playsFirst?: App | undefined
+  /**
+  The apps that take turns at a MIDI controller, which goes over `--sync`.
+  */
+  readonly turns?: readonly App[]
   readonly which: Which
 }
 
@@ -109,15 +113,23 @@ variable, set as a shell sets one, in front of the command.
 */
 export const appCommands = (
   lineup: Lineup,
-  { passThrough = [], tempo, midiFor, playsFirst, which }: CommandOptions
+  {
+    passThrough = [],
+    tempo,
+    midiFor,
+    playsFirst,
+    turns = [],
+    which,
+  }: CommandOptions
 ): AppCommand[] => {
   const leader = leaderOf(lineup)
   return jamApps(lineup).map((app) => {
     const launch = launchOf(app, which)
     const leads = app === leader
     const midi = midiFor?.(app)
+    const joins = app.sync || (app.syncsForTurns && turns.includes(app))
     const flags = [
-      ...(app.sync ? ['--sync'] : []),
+      ...(joins ? ['--sync'] : []),
       ...(midi === undefined ? [] : ['--midi', midi]),
       ...passThrough,
       ...(leads && tempo !== undefined ? ['--tempo', tempo] : []),
@@ -129,7 +141,7 @@ export const appCommands = (
       argv: [...before, ...launch.argv, ...flags],
       run: [...before, ...launch.run, ...flags],
       leads,
-      follows: leader !== undefined && !leads && app.sync,
+      follows: leader !== undefined && !leads && joins,
     }
   })
 }

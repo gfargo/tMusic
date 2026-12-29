@@ -76,7 +76,7 @@ tFx joins each one unless you add `--no-fx`. The apps send to it on their own wh
 
 ## Playing in time
 
-Every app that has `--sync` gets it. The first one in the line-up leads the beat: the others wait in their panes (`Waiting for tDrums to start the beat...`) until it's up, so it's the leader that sets the tempo, and then they follow it. tSampler has no beat to share, so it starts at once and plays on its own clock.
+Every app that has `--sync` gets it. The first one in the line-up leads the beat: the others wait in their panes (`Waiting for tDrums to start the beat...`) until it's up, so it's the leader that sets the tempo, and then they follow it. tSampler has no beat to share: it gets `--sync` only to take turns at a MIDI controller.
 
 Flags after `--` go to every app, and the tempo goes to the leader alone, which hands it to the others:
 
@@ -117,7 +117,7 @@ $ tmusic band --no-tmux
   4. tfx --sync --midi auto:knobs+faders
 ```
 
-**Taking turns needs apps whose `--help` shows `auto:active`** in its lines for `--midi`. An app that can't take turns, such as tSampler or an older version of another, has MIDI off unless it's the one with the keys, and then the keys are its own for good: `tmusic beats` gives tSampler the keys, and tDrums the pads and the buttons.
+**Taking turns needs apps whose `--help` shows `auto:active`** in its lines for `--midi`. An app that can't take turns, such as an older version, has MIDI off unless it's the one with the keys, and then the keys are its own for good.
 
 **Sharing takes app versions that can listen to one part of a controller**, and an older one would take `auto:pads` for a device's name and hear nothing. tmusic knows by the app's `--help`: its lines for `--midi` show parts, such as `auto:pads`. When the app with the keys can't, it gets the whole controller, pads and knobs too, and the others have it off. When another app can't, its part stays with the keys. On Windows only one app can open a MIDI device, so there one app always gets all of it.
 
@@ -181,8 +181,8 @@ $ tmusic beats --no-tmux
 ...
 Run these, one per terminal:
 
-  1. tdrums --sync --midi auto:pads+buttons
-  2. tsampler --midi auto:keys
+  1. tdrums --sync --midi auto:pads+active
+  2. tsampler --sync --midi auto:active
   3. tfx --sync --midi auto:knobs+faders
 
 Start tDrums first and the others once it's playing: the first app started leads the beat, and the rest follow its tempo.
