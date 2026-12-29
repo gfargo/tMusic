@@ -175,6 +175,22 @@ Would open the tmux session tmusic (160×47): tFx along the top, the others side
 
 The last jam is kept in `last-jam.json` in tmusic's config folder, the folder the other apps' settings use: `~/.config/tmusic` on Linux, `~/Library/Application Support/tmusic` on macOS and `%APPDATA%\tmusic` on Windows (or `$TSOUNDKIT_CONFIG_DIR/tmusic` when that is set).
 
+## Staying up to date
+
+```sh
+tmusic update
+```
+
+This lists which of tmusic and the apps have a newer version on npm, asks, then updates each one with the npm of the Node it's installed in. With a few versions of Node, as nvm keeps them, it finds every copy on your PATH, and only those. `--yes` skips the question. It won't update under a running jam, and it leaves copies installed with pnpm, yarn or bun to them, printing the command for each.
+
+You don't have to remember to look. As a jam starts, tmusic asks npm in the background, once a day at most, and when the jam ends or you leave it, one line says what's new:
+
+```text
+Updates: tBass 0.19.1 (you have 0.19.0). Run tmusic update
+```
+
+An app you run on its own says the same for itself once a day, and prints how to update when you quit. Nothing updates by itself, and npm only gets a plain request for each package's version. Offline, in CI and with `npx`, nothing is said. `tmusic update off` stops the looking for tmusic and every app, and `tmusic update on` brings it back; `TSOUNDKIT_UPDATES=off` does it for one run.
+
 ## Without tmux
 
 When tmux isn't installed, or with `--no-tmux`, tmusic prints the command for each terminal, leader first:
@@ -215,6 +231,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 --no-tmux       Print one command per terminal instead of using tmux
 --open          Open each app in a tab of its own instead: kitty, WezTerm, iTerm2 or macOS Terminal
 --dry-run       Say what would start, and where, without starting it
+--yes, -y       For tmusic update: don't ask first
 ```
 
 `TMUSIC_TMUX_SOCKET` puts the jam on a tmux server of its own (`tmux -L <name>`), apart from your other sessions.

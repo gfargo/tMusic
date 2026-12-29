@@ -1,36 +1,11 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import { settingsPath } from '@gfargo/tsoundkit/settings'
+import { readSettings, writeSetting } from './shared-settings.js'
 
 /**
 Whether the apps may use a controller's screen and lights: tSoundKit keeps
 that in its own settings file, which every app reads as it starts.
 */
 export const lightsFile = (): string => settingsPath('tsoundkit')
-
-const readFile = (file: string): Record<string, unknown> => {
-  let text: string
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return {}
-    }
-
-    throw error
-  }
-
-  const settings: unknown = JSON.parse(text)
-  if (
-    typeof settings !== 'object' ||
-    settings === null ||
-    Array.isArray(settings)
-  ) {
-    throw new TypeError('it holds no settings')
-  }
-
-  return settings as Record<string, unknown>
-}
 
 /**
 Turn them on or off, or without a word say how they are. Returns what to
@@ -49,9 +24,8 @@ export const lightsCommand = (
   }
 
   try {
-    const settings = readFile(file)
     if (word === undefined) {
-      const isOff = settings['midiLights'] === false
+      const isOff = readSettings(file)['midiLights'] === false
       return {
         text: isOff
           ? 'Off: the apps leave a controller’s screen and pads alone. tmusic lights on turns them on'
@@ -60,11 +34,7 @@ export const lightsCommand = (
       }
     }
 
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(
-      file,
-      `${JSON.stringify({ ...settings, midiLights: word === 'on' }, undefined, 2)}\n`
-    )
+    writeSetting(file, 'midiLights', word === 'on')
     return {
       text: `A controller’s screen and pads are ${word}, for apps started from now on`,
       status: 0,

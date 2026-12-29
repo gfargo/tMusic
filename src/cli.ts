@@ -13,15 +13,17 @@ import {
   listText,
   startJam,
   stopJam,
+  type ExitCode,
   type JamDeps,
   type JamRequest,
 } from './jam.js'
 import type { FxPlace } from './layout.js'
 import { lastJamPath } from './last.js'
+import { SESSION, systemTmux, Tmux } from './tmux.js'
+import { systemUpdateDeps, updateCommandLine, watchUpdates } from './updates.js'
 import { lightsCommand } from './lights.js'
 import { PRESETS } from './lineup.js'
 import { askMidi, MIDI_OFF } from './midi.js'
-import { systemTmux, Tmux } from './tmux.js'
 
 const { own, passThrough } = splitAtDashes(process.argv.slice(2))
 
@@ -33,6 +35,8 @@ const help = `
     $ tmusic stop               End the jam running in tmux
     $ tmusic lights on|off      Let the apps use a controller's screen and
                                 pad lights, or not (see MIDI)
+    $ tmusic update             Update tmusic and the apps, asking first
+    $ tmusic update on|off      Look for newer versions once a day, or not
 
   Apps
     drums, piano, bass, band, sampler, synth and fx, or their commands
@@ -58,6 +62,7 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
     --open          Open each app in a tab of its own instead: kitty,
                     WezTerm, iTerm2 or macOS Terminal
     --dry-run       Say what would start, and where, without starting it
+    --yes, -y       For tmusic update: don't ask first
 
   In time
     Every app that has --sync starts with it, and the first one named
@@ -208,6 +213,20 @@ const noArguments = (name: string): boolean => {
   return true
 }
 
+/**
+Start a jam, and once it's over or left, say what has a newer version.
+*/
+const play = async (start: () => Promise<ExitCode>): Promise<ExitCode> => {
+  if (flags.dryRun === true) {
+    return start()
+  }
+
+  const sayUpdates = watchUpdates(deps.out)
+  const status = await start()
+  sayUpdates()
+  return status
+}
+
 switch (command) {
   case undefined: {
     cli.showHelp(0)
@@ -248,12 +267,29 @@ switch (command) {
     break
   }
 
+  case 'update': {
+    if (passThrough.length > 0) {
+      console.error('tmusic update takes no flags after --')
+      process.exitCode = 2
+      break
+    }
+
+    process.exitCode = await updateCommandLine(
+      rest,
+      { yes: flags.yes === true },
+      systemUpdateDeps(() => deps.tmux.hasSession(SESSION))
+    )
+    break
+  }
+
   case 'again': {
-    process.exitCode = await againJam(request(rest), deps)
+    process.exitCode = await play(async () => againJam(request(rest), deps))
     break
   }
 
   default: {
-    process.exitCode = await startJam(request(cli.input), deps)
+    process.exitCode = await play(async () =>
+      startJam(request(cli.input), deps)
+    )
   }
 }

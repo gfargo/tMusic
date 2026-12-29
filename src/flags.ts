@@ -21,6 +21,8 @@ export const FLAGS = {
   open: { type: 'boolean' },
   fxAt: { type: 'string', choices: [...FX_PLACES] as string[] },
   dryRun: { type: 'boolean' },
+  // For `tmusic update`: don't ask first.
+  yes: { type: 'boolean', shortFlag: 'y' },
 } as const
 
 export const LAUNCH = {
