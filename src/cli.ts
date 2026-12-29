@@ -67,8 +67,8 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
     once. The keys play one app at a time, and the track buttons switch to
     the next one. The first is the first of these in the jam: piano, synth,
     bass, band, sampler, drums. Play, stop, record and loop work the app
-    being played, and stop twice stops them all. The pads go to tDrums, or
-    tSampler without it, and the knobs and faders to tFx.
+    being played, and stop twice stops them all. The pads go to tDrums,
+    without it tSampler or tBand, and the knobs and faders to tFx.
 
     Turns take apps whose own --help shows auto:active for --midi. tSampler
     doesn't, so --midi-keys sampler gives it the keys for good.

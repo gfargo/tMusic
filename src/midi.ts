@@ -145,7 +145,8 @@ const PICKS: Readonly<
     flag: '--midi-pads',
     what: 'pads',
     parts: ['pads'],
-    order: ['drums', 'sampler'],
+    // TBand's pads play its drums track, whichever one is selected.
+    order: ['drums', 'sampler', 'band'],
   },
   midiKnobs: {
     flag: '--midi-knobs',

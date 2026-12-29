@@ -101,7 +101,7 @@ The apps can each be played from a MIDI keyboard or pads, and on its own each on
 | Part                     | Goes to                                                                                               | Another app    |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- | -------------- |
 | Keys, wheels and buttons | The app you picked. At first, the first of these in the jam: piano, synth, bass, band, sampler, drums | `--midi-keys`  |
-| Drum pads                | tDrums, or tSampler without it, otherwise the app with the keys                                       | `--midi-pads`  |
+| Drum pads                | tDrums, without it tSampler or tBand's drums track, otherwise the app with the keys                   | `--midi-pads`  |
 | Knobs and faders         | tFx, where `L` puts one on a setting, otherwise the app with the keys                                 | `--midi-knobs` |
 
 The start-up summary, `--dry-run` and the printed commands all show which:
@@ -207,7 +207,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 --fx-at         Where tFx goes: auto (default), side or top
 --midi          MIDI devices for the jam: auto (default: every one), off, or part of a device's name, and maybe parts of it, as in launchkey:keys+pads (--no-midi is the same as off)
 --midi-keys     The app the keys play first: --midi-keys bass (otherwise piano, synth, bass, band, sampler or drums, the first in the jam)
---midi-pads     The app the drum pads play (otherwise tDrums, or tSampler)
+--midi-pads     The app the drum pads play (otherwise tDrums, tSampler or tBand, the first in the jam)
 --midi-knobs    The app the knobs and faders move (otherwise tFx)
 --no-tmux       Print one command per terminal instead of using tmux
 --open          Open each app in a tab of its own instead: kitty, WezTerm, iTerm2 or macOS Terminal

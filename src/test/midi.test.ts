@@ -712,3 +712,11 @@ test('the computer keys start in the app the controller plays', async (t) => {
   ])
   t.deepEqual(await front({}, []), ['select-pane', '-t', '%0'])
 })
+
+test('without tDrums, the pads play the drums of tBand', async (t) => {
+  t.deepEqual(await turnValues(['live']), [
+    'tband auto:pads+active',
+    'tpiano auto:active',
+    'tfx auto:knobs+faders',
+  ])
+})
