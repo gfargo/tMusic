@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/gfargo/tMusic/compare/v0.4.2...v0.5.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* turn a controller's lights off or on with tmusic lights ([#23](https://github.com/gfargo/tMusic/issues/23)) ([9088231](https://github.com/gfargo/tMusic/commit/908823111eef166e6e1becfbfa1a8a171acd2119))
+
 ## [0.4.2](https://github.com/gfargo/tMusic/compare/v0.4.1...v0.4.2) (2026-12-29)
 
 
