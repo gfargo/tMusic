@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/gfargo/tMusic/compare/v0.4.1...v0.4.2) (2026-12-29)
+
+
+### 🐞 Bug Fixes
+
+* going to a pane gives its app the controller ([#21](https://github.com/gfargo/tMusic/issues/21)) ([7df174b](https://github.com/gfargo/tMusic/commit/7df174b27ddc4a40246cb31d2724c455ae69d331))
+
 ## [0.4.1](https://github.com/gfargo/tMusic/compare/v0.4.0...v0.4.1) (2026-12-29)
 
 
