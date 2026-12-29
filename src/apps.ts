@@ -27,6 +27,11 @@ export type App = {
   */
   readonly sync: boolean
   /**
+  Has no beat, but takes `--sync` from the version whose `--midi` takes
+  `active`: only to take turns at a controller with the other apps.
+  */
+  readonly syncsForTurns: boolean
+  /**
   Takes `--tempo`, so it can set the tempo when it leads.
   */
   readonly tempo: boolean
@@ -44,7 +49,13 @@ const app = (
     about,
     sync = true,
     tempo = true,
-  }: { about: string; sync?: boolean; tempo?: boolean }
+    syncsForTurns = false,
+  }: {
+    about: string
+    sync?: boolean
+    tempo?: boolean
+    syncsForTurns?: boolean
+  }
 ): App => ({
   name,
   bin: `t${name}`,
@@ -53,6 +64,7 @@ const app = (
   minColumns,
   minRows,
   sync,
+  syncsForTurns,
   tempo,
   about,
 })
@@ -74,6 +86,7 @@ export const APPS: readonly App[] = [
   app('sampler', 'tSampler', [50, 16], {
     about: 'Record and chop sounds into slices',
     sync: false,
+    syncsForTurns: true,
     tempo: false,
   }),
   app('synth', 'tSynth', [40, 18], { about: 'Leads, pads and an arpeggiator' }),

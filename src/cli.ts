@@ -70,8 +70,8 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
     being played, and stop twice stops them all. The pads go to tDrums,
     without it tSampler or tBand, and the knobs and faders to tFx.
 
-    Turns take apps whose own --help shows auto:active for --midi. tSampler
-    doesn't, so --midi-keys sampler gives it the keys for good.
+    Turns take apps whose own --help shows auto:active for --midi. An older
+    version doesn't, so --midi-keys gives it the keys for good.
 
     Sharing takes apps whose own --help shows parts for --midi, such as
     auto:pads. Until the app with the keys does, it gets the whole

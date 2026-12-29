@@ -122,7 +122,7 @@ export const sourceLines = (
       ? `, leads the beat${tempo === undefined ? '' : ` at ${tempo} BPM`}`
       : command.app.sync
         ? ''
-        : ', plays on its own clock (it has no --sync)'
+        : ', has no beat to share'
     return `  ${command.app.title.padEnd(width)}  ${from}${role}`
   })
 }

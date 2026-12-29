@@ -335,7 +335,7 @@ const takeTurns = (
     ACTIVE_PARTS.every((part) => parts.includes(part))
   )?.[0]
   const able = lineup.apps.filter(
-    (app) => app.sync && support.get(app) === 'active'
+    (app) => (app.sync || app.syncsForTurns) && support.get(app) === 'active'
   )
   return first !== undefined && able.includes(first) && able.length > 1
     ? [first, ...able.filter((app) => app !== first)]
