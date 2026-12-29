@@ -25,6 +25,7 @@ import {
 } from './last.js'
 import { appWord, jamApps, PRESETS, readLineup, type Lineup } from './lineup.js'
 import {
+  firstToPlay,
   MIDI_PICKS,
   midiForPicks,
   midiLines,
@@ -169,6 +170,10 @@ type Jam = {
   readonly lineup: Lineup
   readonly commands: readonly AppCommand[]
   readonly leader: AppCommand | undefined
+  /**
+  The app a MIDI controller plays first, when it plays them in turn.
+  */
+  readonly playedFirst: App | undefined
   /**
   The jam as `tmusic again` keeps it.
   */
@@ -319,6 +324,11 @@ const tmuxJam = async (jam: Jam): Promise<ExitCode> => {
     started = deps.tmux.start(panes, {
       inside: deps.inside,
       size: expected,
+      // The computer's keys play the app the controller does.
+      front: Math.max(
+        0,
+        commands.findIndex(({ app }) => app === jam.playedFirst)
+      ),
       layoutFor(size) {
         const fitted = plan(size)
         layout = fitted.ok ? fitted.layout : undefined
@@ -446,6 +456,7 @@ export const startJam = async (
     passThrough,
     tempo,
     midiFor: midiPlan.valueFor,
+    playsFirst: firstToPlay(midiPlan),
     which: deps.which,
   })
   const leader = commands.find((command) => command.leads)
@@ -467,6 +478,7 @@ export const startJam = async (
     lineup,
     commands,
     leader,
+    playedFirst: midiPlan.turns[0],
     kept: (running) => ({
       version: 1,
       apps: lineup.apps.map((app) => app.name),

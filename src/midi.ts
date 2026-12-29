@@ -23,6 +23,13 @@ export const MIDI_PARTS = [
 
 export type MidiPart = (typeof MIDI_PARTS)[number]
 
+/**
+The word among the parts for the keys and the buttons of the app being played,
+which the track buttons pick: every app that takes it is in turn.
+*/
+const ACTIVE = 'active'
+const ACTIVE_PARTS: readonly MidiPart[] = ['keys', 'buttons']
+
 const isPart = (text: string): text is MidiPart =>
   (MIDI_PARTS as readonly string[]).includes(text)
 
@@ -32,7 +39,8 @@ parts of it when it names some, as in `auto:pads` or `launchkey:keys+knobs`.
 
 This reads it as tSoundKit's `readMidiSetting` does: a device's name can have
 a colon too, so what follows one is parts only when every word of it is. All
-of the parts are the whole device, which any app with `--midi` can take.
+of the parts are the whole device, which any app with `--midi` can take. For
+tmusic `active` is the keys and the buttons: it shares those out in turn anyway.
 */
 export type MidiSetting = {
   readonly device: string
@@ -49,7 +57,8 @@ export const readMidi = (value: string): MidiSetting => {
           .trim()
           .toLowerCase()
           .split('+')
-  const hasParts = words.length > 0 && words.every((word) => isPart(word))
+  const hasParts =
+    words.length > 0 && words.every((word) => word === ACTIVE || isPart(word))
   const name = hasParts ? value.slice(0, colon).trim() : value
   const word = name.trim().toLowerCase()
   if (word === MIDI_OFF) {
@@ -58,7 +67,11 @@ export const readMidi = (value: string): MidiSetting => {
 
   const device =
     word === MIDI_AUTO || (hasParts && word === '') ? MIDI_AUTO : name
-  const only = MIDI_PARTS.filter((part) => words.includes(part))
+  const only = MIDI_PARTS.filter(
+    (part) =>
+      words.includes(part) ||
+      (words.includes(ACTIVE) && ACTIVE_PARTS.includes(part))
+  )
   return hasParts && only.length < MIDI_PARTS.length
     ? { device, only }
     : { device }
@@ -79,10 +92,17 @@ The apps that play notes come before the ones that play hits.
 const KEYS_ORDER = ['piano', 'synth', 'bass', 'band', 'sampler', 'drums']
 
 /**
-What an app takes in `--midi`: `parts` of a controller, whole `devices` only,
-`none` when it has no `--midi`, or nothing when it couldn't be asked.
+What an app takes in `--midi`: `active` when it can take turns at one
+controller, `parts` of a controller, whole `devices` only, `none` when it has
+no `--midi`, or nothing when it couldn't be asked.
 */
-export type MidiSupport = 'parts' | 'devices' | 'none' | undefined
+export type MidiSupport = 'active' | 'parts' | 'devices' | 'none' | undefined
+
+const canSplit = (support: MidiSupport): boolean =>
+  support === 'active' || support === 'parts'
+
+const takesMidi = (support: MidiSupport): boolean =>
+  support === 'devices' || canSplit(support)
 
 /**
 Ask an app, started with these words, what it takes in `--midi`.
@@ -101,8 +121,8 @@ export type MidiPick = (typeof MIDI_PICKS)[number]
 
 /**
 What each flag picks an app for, and the apps that get it when nobody says:
-the first of them in the jam that can. The faders and buttons go with the
-knobs: they are all controls, and tFx can learn any of them.
+the first of them in the jam that can. The faders go with the knobs, as tFx can
+learn either. So do the buttons when no app here has a use for them.
 */
 const PICKS: Readonly<
   Record<
@@ -166,6 +186,11 @@ export type MidiPlan = {
   The parts each app gets, or none when every app gets the same.
   */
   readonly gets: ReadonlyMap<App, readonly MidiPart[]>
+  /**
+  The apps that take turns at the keys and the buttons, the one played first
+  at the front. Empty when one app has the keys for good.
+  */
+  readonly turns: readonly App[]
   /**
   The apps can share a device: Windows lets only one open it.
   */
@@ -243,7 +268,7 @@ const shareOut = (
   }: { readonly only: MidiSetting['only']; readonly canShare: boolean }
 ): Map<App, readonly MidiPart[]> => {
   const wanted = only ?? MIDI_PARTS
-  const splits = (app: App): boolean => support.get(app) === 'parts'
+  const splits = (app: App): boolean => canSplit(support.get(app))
   const choose = (
     pick: MidiPick,
     able: (app: App) => boolean
@@ -259,8 +284,22 @@ const shareOut = (
       ? support.get(app) === 'devices' || splits(app)
       : splits(app)
   )
-  const ownerOf = (part: MidiPart): App | undefined =>
-    part === 'keys' ? keys : (choose(pickFor(part), splits) ?? keys)
+  // The buttons work the loop of the app being played, in a version that knows
+  // them.
+  const loops = (app: App | undefined): boolean =>
+    app !== undefined && support.get(app) === 'active'
+  const buttons = loops(keys) ? keys : lineup.apps.find((app) => loops(app))
+  const ownerOf = (part: MidiPart): App | undefined => {
+    if (part === 'keys') {
+      return keys
+    }
+
+    return (
+      (part === 'buttons' ? buttons : undefined) ??
+      choose(pickFor(part), splits) ??
+      keys
+    )
+  }
 
   // One app for all of it.
   if (
@@ -283,6 +322,26 @@ const shareOut = (
 }
 
 /**
+The apps that take turns at the keys, when the one that has them and another
+can, and the jam listens to both the keys and the buttons that switch.
+*/
+const takeTurns = (
+  lineup: Lineup,
+  gets: ReadonlyMap<App, readonly MidiPart[]>,
+  support: ReadonlyMap<App, MidiSupport>
+): readonly App[] => {
+  const first = [...gets].find(([, parts]) =>
+    ACTIVE_PARTS.every((part) => parts.includes(part))
+  )?.[0]
+  const able = lineup.apps.filter(
+    (app) => app.sync && support.get(app) === 'active'
+  )
+  return first !== undefined && able.includes(first) && able.length > 1
+    ? [first, ...able.filter((app) => app !== first)]
+    : []
+}
+
+/**
 Who gets MIDI. An app with none of it is told `off`, and one that doesn't
 take the flag isn't given it.
 */
@@ -299,10 +358,12 @@ export const planMidi = (
     everyApp || setting.device === MIDI_OFF
       ? new Map<App, readonly MidiPart[]>()
       : shareOut(lineup, request, support, { only: setting.only, canShare })
+  const turns = canShare ? takeTurns(lineup, gets, support) : []
   return {
     setting,
     everyApp,
     gets,
+    turns,
     canShare,
     valueFor(app) {
       const takes = support.get(app)
@@ -312,12 +373,19 @@ export const planMidi = (
 
       if (everyApp) {
         // It would take the parts for a device's name.
-        return takes !== 'parts' && setting.only !== undefined
+        return !canSplit(takes) && setting.only !== undefined
           ? MIDI_OFF
           : midiText(setting)
       }
 
       const only = gets.get(app)
+      if (turns.includes(app)) {
+        const always = (only ?? []).filter(
+          (part) => !ACTIVE_PARTS.includes(part)
+        )
+        return `${setting.device}:${[...always, ACTIVE].join('+')}`
+      }
+
       return only === undefined
         ? MIDI_OFF
         : midiText({ device: setting.device, only })
@@ -358,6 +426,7 @@ const whyNot = (
   }
 
   switch (support.get(app)) {
+    case 'active':
     case 'parts': {
       return `${(holder ?? app).title} ${CANT_SPLIT}`
     }
@@ -384,17 +453,20 @@ const pickNotes = (
   support: ReadonlyMap<App, MidiSupport>
 ): string[] => {
   const wanted = setting.only ?? MIDI_PARTS
-  const someSplit = canShare && new Set(support.values()).has('parts')
+  const kinds = new Set(support.values())
+  const someSplit = canShare && (kinds.has('active') || kinds.has('parts'))
   const notes: string[] = []
   // Parts that stay with the keys, by the reason why.
   const stays = new Map<string, string[]>()
   for (const pick of MIDI_PICKS) {
     const { flag, what, parts, order } = PICKS[pick]
     const named = request[pick]
-    const holder = [...gets].find(([, held]) =>
-      parts.some((part) => held.includes(part))
+    // The first part it picks for: the buttons can go elsewhere.
+    const asked = parts.find((part) => wanted.includes(part))
+    const holder = [...gets].find(
+      ([, held]) => asked !== undefined && held.includes(asked)
     )?.[0]
-    if (parts.every((part) => !wanted.includes(part))) {
+    if (asked === undefined) {
       if (named !== undefined) {
         notes.push(
           `${flag} goes unused, as --midi ${midiText(setting)} leaves the ${what} out`
@@ -405,9 +477,7 @@ const pickNotes = (
         .map((name) => findApp(name)!)
         .find((app) => pickable(lineup, pick).includes(app))
       // One without `--midi` has a line of its own in the summary.
-      const isTaker =
-        usual !== undefined &&
-        ['parts', 'devices'].includes(support.get(usual) ?? '')
+      const isTaker = usual !== undefined && takesMidi(support.get(usual))
       if (someSplit && isTaker && pick !== 'midiKeys' && usual !== holder) {
         const why = `${whyNot(usual, holder, support, canShare)}, so ${holder === undefined ? 'no app' : holder.title} gets`
         stays.set(why, [...(stays.get(why) ?? []), what])
@@ -435,12 +505,10 @@ export const midiLines = (
   support: ReadonlyMap<App, MidiSupport>
 ): string[] => {
   const apps = jamApps(lineup)
-  const takers = apps.filter(
-    (app) => support.get(app) === 'parts' || support.get(app) === 'devices'
-  )
+  const takers = apps.filter((app) => takesMidi(support.get(app)))
   const without = apps.filter((app) => support.get(app) === 'none')
   const unknown = apps.filter((app) => support.get(app) === undefined)
-  const { setting, gets } = plan
+  const { setting, gets, turns } = plan
   const { device, only } = setting
   const isOff = device === MIDI_OFF
   const picked = MIDI_PICKS.some((pick) => request[pick] !== undefined)
@@ -450,7 +518,7 @@ export const midiLines = (
     const able =
       only === undefined
         ? takers
-        : takers.filter((app) => support.get(app) === 'parts')
+        : takers.filter((app) => canSplit(support.get(app)))
     if (able.length === 0) {
       return 'off, as no app here can listen to only part of a controller (--midi after --)'
     }
@@ -494,8 +562,19 @@ export const midiLines = (
       return nobody()
     }
 
+    const playing = new Set([...gets.keys(), ...turns])
     const others =
-      takers.length > gets.size ? ', and the other apps have it off' : ''
+      takers.length > playing.size ? ', and the other apps have it off' : ''
+    if (turns.length > 0) {
+      const rest = [...gets].flatMap(([app, parts]) => {
+        const always = parts.filter((part) => !ACTIVE_PARTS.includes(part))
+        return always.length === 0
+          ? []
+          : [`${partsText(always)} to ${app.title}`]
+      })
+      return `from ${devicesText(device)}, the keys and buttons go to ${turns[0]!.title} first, and the track buttons switch between ${titles(turns)}${rest.map((each) => `; ${each}`).join('')}${others}${canChoose ? '. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those' : ''}`
+    }
+
     if (gets.size === 1 && first[1].length === MIDI_PARTS.length) {
       return `${first[0].title} plays ${devicesText(device)}${others}${canChoose ? '. --midi-keys picks another app' : ''}`
     }
@@ -552,13 +631,26 @@ export const midiForPicks = (
 }
 
 /**
-What an app's help says of `--midi`. It takes parts of a controller when the
+The app to tell that it's played first, or nothing when the apps would settle
+on it themselves: they go by the same order as `KEYS_ORDER`.
+*/
+export const firstToPlay = ({ turns }: MidiPlan): App | undefined => {
+  const [first] = turns
+  const usual = turns.toSorted(
+    (a, b) => KEYS_ORDER.indexOf(a.name) - KEYS_ORDER.indexOf(b.name)
+  )[0]
+  return first === usual ? undefined : first
+}
+
+/**
+What an app's help says of `--midi`. It can take turns at a controller when the
+option's own lines show `active`, as in `auto:active`. It takes parts of a controller when the
 option's own lines show one, as `auto:pads` does: an app on an older
 tSoundKit would take that for a device's name and hear nothing, so only the
 app's word will do. The option's lines are the one that starts with it and
 those under it that are set further in.
 */
-export const readMidiHelp = (help: string): 'parts' | 'devices' | 'none' => {
+export const readMidiHelp = (help: string): Exclude<MidiSupport, undefined> => {
   const indent = (line: string): number => line.search(/\S/v)
   const lines = help.split('\n')
   const at = lines.findIndex((line) => /^\s*--midi(?![\w\-])/v.test(line))
@@ -569,7 +661,12 @@ export const readMidiHelp = (help: string): 'parts' | 'devices' | 'none' => {
   const after = lines.slice(at + 1)
   const end = after.findIndex((line) => indent(line) <= indent(lines[at]!))
   const entry = [lines[at]!, ...(end === -1 ? after : after.slice(0, end))]
-  return /:(?:keys|pads|knobs|faders|buttons)(?![\w\-])/v.test(entry.join('\n'))
+  const text = entry.join('\n')
+  if (/[+:]active(?![\w\-])/v.test(text)) {
+    return 'active'
+  }
+
+  return /:(?:keys|pads|knobs|faders|buttons)(?![\w\-])/v.test(text)
     ? 'parts'
     : 'devices'
 }
