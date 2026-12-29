@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { FIRST_APP } from '@gfargo/tsoundkit/jam'
 import type { App } from './apps.js'
 import { jamApps, leaderOf, type Lineup } from './lineup.js'
 
@@ -76,6 +77,10 @@ export type CommandOptions = {
   for a version that would stop on it.
   */
   readonly midiFor?: (app: App) => string | undefined
+  /**
+  The app to tell that a MIDI controller plays it first.
+  */
+  readonly playsFirst?: App | undefined
   readonly which: Which
 }
 
@@ -99,11 +104,12 @@ export const launchOf = (
 The command each app in the jam starts with: its installed command if one
 is on PATH, otherwise the latest version through npx. Each takes `--sync`
 if it has it, then its own `--midi`, then the flags from after `--`, and
-the leader takes the tempo.
+the leader takes the tempo. The app picked to be played first is told so by a
+variable, set as a shell sets one, in front of the command.
 */
 export const appCommands = (
   lineup: Lineup,
-  { passThrough = [], tempo, midiFor, which }: CommandOptions
+  { passThrough = [], tempo, midiFor, playsFirst, which }: CommandOptions
 ): AppCommand[] => {
   const leader = leaderOf(lineup)
   return jamApps(lineup).map((app) => {
@@ -116,11 +122,12 @@ export const appCommands = (
       ...passThrough,
       ...(leads && tempo !== undefined ? ['--tempo', tempo] : []),
     ]
+    const before = app === playsFirst ? [`${FIRST_APP}=${app.bin}`] : []
     return {
       app,
       ...launch,
-      argv: [...launch.argv, ...flags],
-      run: [...launch.run, ...flags],
+      argv: [...before, ...launch.argv, ...flags],
+      run: [...before, ...launch.run, ...flags],
       leads,
       follows: leader !== undefined && !leads && app.sync,
     }

@@ -107,7 +107,7 @@ export type Captured = {
 /**
 Everything a jam needs, faked: nothing is installed unless `installed`
 names it, no app takes `--midi` unless `midi` names its command (nor parts of a
-controller unless `parts` does), and the last jam lives in a folder of its own.
+controller unless `parts` does, nor turns at one unless `active` does), and the last jam lives in a folder of its own.
 */
 export const fakeDeps = ({
   tmux = fakeTmux(),
@@ -120,6 +120,7 @@ export const fakeDeps = ({
   runStatus = 0,
   midi = [] as string[],
   parts = [] as string[],
+  active = [] as string[],
   windows = false,
 } = {}): Captured & { tmux: FakeTmux } => {
   const out: string[] = []
@@ -143,6 +144,10 @@ export const fakeDeps = ({
     async askMidi(argv) {
       const named = (bin: string): boolean =>
         argv.at(-1)!.replace('@latest', '').endsWith(`/${bin}`)
+      if (active.some((bin) => named(bin))) {
+        return 'active'
+      }
+
       return parts.some((bin) => named(bin))
         ? 'parts'
         : midi.some((bin) => named(bin))

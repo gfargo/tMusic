@@ -147,17 +147,20 @@ export class Tmux {
   Open the panes: in a new window of the session tmusic runs in (`inside`),
   or in a new detached session named `tmusic` of `size`. The panes are
   then laid out by `layoutFor`, given the window's real size; when that
-  gives nothing, the window is closed again and the size is returned.
+  gives nothing, the window is closed again and the size is returned. The pane
+  numbered `front` is the one typed into at first.
   */
   start(
     panes: readonly Pane[],
     {
       inside,
       size,
+      front = 0,
       layoutFor,
     }: {
       inside: boolean
       size: Size
+      front?: number
       layoutFor: (size: Size) => Layout | undefined
     }
   ): Started | { tooSmall: Size } {
@@ -248,7 +251,7 @@ export class Tmux {
         windowId,
         leafOrder(layout.tree).map((pane) => paneIds[pane]!)
       )
-      this.must(['select-pane', '-t', firstPane])
+      this.must(['select-pane', '-t', paneIds[front] ?? firstPane])
       return {
         session,
         windowId,

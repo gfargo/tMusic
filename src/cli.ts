@@ -47,9 +47,10 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
                     part of a device's name, such as --midi launchkey. Add
                     parts to listen to only those: --midi launchkey:keys+pads.
                     --no-midi is the same as --midi off
-    --midi-keys     The app the keys play, such as --midi-keys bass (see MIDI)
+    --midi-keys     The app the keys play first, such as --midi-keys bass (see
+                    MIDI)
     --midi-pads     The app the drum pads play
-    --midi-knobs    The app the knobs, faders and buttons move
+    --midi-knobs    The app the knobs and faders move
     --no-tmux       Print one command per terminal instead of using tmux
     --open          Open each app in a tab of its own instead: kitty,
                     WezTerm, iTerm2 or macOS Terminal
@@ -63,10 +64,14 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
 
   MIDI
     Your MIDI controller is shared out, so a key never plays two apps at
-    once. The keys go to the first of these in the jam: piano, synth, bass,
-    band, sampler, drums. The pads go to tDrums, or tSampler without it,
-    and the knobs, faders and buttons to tFx. What has no such app stays
-    with the keys. The other apps start with --midi off.
+    once. The keys play one app at a time, and the track buttons switch to
+    the next one. The first is the first of these in the jam: piano, synth,
+    bass, band, sampler, drums. Play, stop, record and loop work the app
+    being played, and stop twice stops them all. The pads go to tDrums,
+    without it tSampler or tBand, and the knobs and faders to tFx.
+
+    Turns take apps whose own --help shows auto:active for --midi. tSampler
+    doesn't, so --midi-keys sampler gives it the keys for good.
 
     Sharing takes apps whose own --help shows parts for --midi, such as
     auto:pads. Until the app with the keys does, it gets the whole

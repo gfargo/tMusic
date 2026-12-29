@@ -15,9 +15,14 @@ commands it prints and what it says of MIDI.
 const printed = async (
   words: string[],
   more: Partial<JamRequest> = {},
-  { midi = ALL, parts = [] as string[], windows = false } = {}
+  {
+    midi = ALL,
+    parts = [] as string[],
+    active = [] as string[],
+    windows = false,
+  } = {}
 ) => {
-  const fake = fakeDeps({ installed: ALL, midi, parts, windows })
+  const fake = fakeDeps({ installed: ALL, midi, parts, active, windows })
   const code = await startJam(
     { words, passThrough: [], tmux: false, ...more },
     fake.deps
@@ -559,4 +564,159 @@ test('help shows parts only in the lines of --midi itself', (t) => {
     'devices'
   )
   t.is(readMidiHelp('  --midi  Devices\n\n  Or auto:pads'), 'devices')
+})
+
+/**
+The apps that take turns, as they do from the versions with `auto:active`.
+*/
+const TURNS = ['tdrums', 'tpiano', 'tbass', 'tband', 'tsynth']
+
+const turnValues = async (
+  words: string[],
+  more?: Partial<JamRequest>,
+  active?: string[]
+) => {
+  const { values } = await inTurn(words, more, active)
+  return values
+}
+
+const inTurn = async (
+  words: string[],
+  more: Partial<JamRequest> = {},
+  active = TURNS
+) => {
+  const { commands, midi } = await printed(words, more, { parts: ALL, active })
+  return {
+    midi,
+    values: commands.map((line) => line.replaceAll(/ --sync| --midi/gv, '')),
+  }
+}
+
+test('the apps take turns at the keys and buttons', async (t) => {
+  const { values, midi } = await inTurn(['band'])
+  t.deepEqual(values, [
+    'tdrums auto:pads+active',
+    'tbass auto:active',
+    'tsynth auto:active',
+    'tfx auto:knobs+faders',
+  ])
+  t.deepEqual(midi, [
+    '  MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those',
+  ])
+})
+
+test('the app picked for the keys is told that it is first', async (t) => {
+  const { values, midi } = await inTurn(['band', 'piano'], {
+    midi: 'Launchkey 49',
+    midiKeys: 'bass',
+  })
+  t.deepEqual(values, [
+    "tdrums 'Launchkey 49:pads+active'",
+    "TSOUNDKIT_ACTIVE=tbass tbass 'Launchkey 49:active'",
+    "tsynth 'Launchkey 49:active'",
+    "tpiano 'Launchkey 49:active'",
+    "tfx 'Launchkey 49:knobs+faders'",
+  ])
+  t.true(midi[0]!.includes('go to tBass first'))
+  // Picking the one that would be first anyway says nothing.
+  const usual = await inTurn(['band'], { midiKeys: 'synth' })
+  t.is(usual.values[2], 'tsynth auto:active')
+})
+
+test('one app that takes turns, alone, has the buttons for good', async (t) => {
+  t.deepEqual(await turnValues(['synth']), [
+    'tsynth auto:keys+pads+buttons',
+    'tfx auto:knobs+faders',
+  ])
+  // The sampler doesn't, so the buttons work the drums.
+  t.deepEqual(await turnValues(['beats']), [
+    'tdrums auto:pads+buttons',
+    'tsampler auto:keys',
+    'tfx auto:knobs+faders',
+  ])
+  // An older version is left out of it.
+  t.deepEqual(await turnValues(['band'], {}, ['tdrums', 'tsynth']), [
+    'tdrums auto:pads+active',
+    'tbass off',
+    'tsynth auto:active',
+    'tfx auto:knobs+faders',
+  ])
+})
+
+test('no turns without the keys and the buttons', async (t) => {
+  t.deepEqual(await turnValues(['band'], { midi: 'launchkey:keys+pads' }), [
+    'tdrums launchkey:pads',
+    'tbass off',
+    'tsynth launchkey:keys',
+    'tfx off',
+  ])
+  t.deepEqual(await turnValues(['band'], { midi: 'launchkey:active' }), [
+    'tdrums launchkey:active',
+    'tbass launchkey:active',
+    'tsynth launchkey:active',
+    'tfx off',
+  ])
+  const { commands } = await printed(
+    ['band'],
+    { midiKeys: 'bass' },
+    { parts: ALL, active: TURNS, windows: true }
+  )
+  t.deepEqual(
+    commands.map((line) => line.split(' ').at(-1)),
+    ['off', 'auto', 'off', 'off']
+  )
+})
+
+test('knobs picked for an app do not take the buttons along', async (t) => {
+  const { values, midi } = await inTurn(['band'], { midiKnobs: 'bass' })
+  t.deepEqual(values, [
+    'tdrums auto:pads+active',
+    'tbass auto:knobs+faders+active',
+    'tsynth auto:active',
+    'tfx off',
+  ])
+  t.is(midi.length, 1)
+})
+
+test('help that shows active is an app that takes turns', (t) => {
+  t.is(readMidiHelp('  --midi  auto, or auto:keys, or auto:active'), 'active')
+  t.is(readMidiHelp('  --midi  auto:pads+active'), 'active')
+  t.is(readMidiHelp('  --midi  auto:keys, while active'), 'parts')
+  t.deepEqual(readMidi('launchkey:pads+active'), {
+    device: 'launchkey',
+    only: ['keys', 'pads', 'buttons'],
+  })
+})
+
+test('the computer keys start in the app the controller plays', async (t) => {
+  const front = async (more: Partial<JamRequest>, active: string[]) => {
+    const tmux = fakeTmux()
+    const { deps } = fakeDeps({
+      installed: ALL,
+      midi: ALL,
+      parts: ALL,
+      active,
+      tmux,
+    })
+    await startJam({ words: ['band'], passThrough: [], ...more }, deps)
+    return tmux.calls.findLast(
+      (call) => call[0] === 'select-pane' && call.length === 3
+    )
+  }
+
+  t.deepEqual(await front({}, TURNS), ['select-pane', '-t', '%2'])
+  t.deepEqual(await front({ midiKeys: 'bass' }, TURNS), [
+    'select-pane',
+    '-t',
+    '%1',
+  ])
+  t.deepEqual(await front({}, []), ['select-pane', '-t', '%0'])
+})
+
+test('without tDrums, the pads play the drums of tBand', async (t) => {
+  t.deepEqual(await turnValues(['live']), [
+    'tband auto:pads+active',
+    'tpiano auto:active',
+    'tfx auto:knobs+faders',
+  ])
 })
