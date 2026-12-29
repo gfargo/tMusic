@@ -212,6 +212,10 @@ export class Tmux {
       // that ended, and the window keeps the name tmusic gave it.
       this.must(['set-option', '-w', '-t', windowId, 'remain-on-exit', 'off'])
       this.must(['set-option', '-w', '-t', windowId, 'automatic-rename', 'off'])
+      // Going to a pane makes its app the one the controller plays, and tmux
+      // tells the apps of it only with this on. It is a setting of the whole
+      // server, but only programs that ask are told. A jam does without.
+      this.runner.run(['set-option', '-s', 'focus-events', 'on'])
       const paneIds = [firstPane]
       this.must(['select-pane', '-t', firstPane, '-T', first.title])
       for (const pane of rest) {

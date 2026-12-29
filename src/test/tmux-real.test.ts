@@ -99,6 +99,10 @@ real(
 
       t.is(started.session, 'tmusic')
       t.true(tmux.hasSession('tmusic'))
+      t.is(
+        runner.run(['show-options', '-sv', 'focus-events']).stdout.trim(),
+        'on'
+      )
       const panes = panesOf(runner.run, started.windowId)
       t.deepEqual(
         panes.map((pane) => pane.title),
