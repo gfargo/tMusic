@@ -94,6 +94,7 @@ tmusic band -- --tempo 110 --output sox
 The apps can each be played from a MIDI keyboard or pads, and on its own each one listens to every device. In a jam that would make one key play the piano, the bass and the synth at once, so tmusic shares your controller out: the keys and buttons play one app at a time, and the pads and knobs stay where they are.
 
 - **Track ◀ ▶** switch to the app before or after. Its tmux pane comes to the front, so the computer's keys play it too, and the headers of the others say `midi: on tbass`. If you've zoomed in on one app (the tmux prefix, then `z`), the next one comes up zoomed.
+- **Going to a pane works too**: click an app's pane, or move to it with tmux's keys, and the controller plays that app. For this tmusic turns on tmux's `focus-events`, for the whole tmux server; only programs that ask for it notice. With `--open`, going to an app's tab does the same. tFx has no keys to play, so its pane leaves the controller where it is.
 - **Play, Stop, Record and Loop** work the loop of the app you're playing. Loop closes a take without recording over it. **Stop twice** stops every app.
 - **Up and down, Click, Quantise and Undo**, where your controller has them, change that app's sound (or tDrums's pattern), its click, its grid and its last layer. ▶ (scene launch) plays from the top and Stop Solo Mute mutes the app.
 - **What's looping goes on** as you switch, so you can record a bass line, press Track ▶ and play over it.
