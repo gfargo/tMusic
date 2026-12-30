@@ -45,7 +45,7 @@
     "tui"
   ],
   "dependencies": {
-    "@gfargo/tsoundkit": "^0.40.0",
+    "@gfargo/tsoundkit": "^0.41.0",
     "meow": "^14.1.0"
   },
   "devDependencies": {

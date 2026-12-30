@@ -19,10 +19,11 @@ const printed = async (
     midi = ALL,
     parts = [] as string[],
     active = [] as string[],
+    mixer = [] as string[],
     windows = false,
   } = {}
 ) => {
-  const fake = fakeDeps({ installed: ALL, midi, parts, active, windows })
+  const fake = fakeDeps({ installed: ALL, midi, parts, active, mixer, windows })
   const code = await startJam(
     { words, passThrough: [], tmux: false, ...more },
     fake.deps
@@ -732,4 +733,77 @@ test('tSampler takes turns too, over --sync, from the version that can', async (
     'tsampler --sync --midi auto:active',
     'tfx --sync --midi auto:knobs+faders',
   ])
+})
+
+const mixing = async (
+  words: string[],
+  more: Partial<JamRequest> = {},
+  mixer = [...TURNS, 'tsampler']
+) => {
+  const { commands, midi } = await printed(words, more, { parts: ALL, mixer })
+  return {
+    midi,
+    values: commands.map((line) => line.replaceAll(/ --sync| --midi/gv, '')),
+  }
+}
+
+test('without tFx the knobs go with the keys, and each app has a fader', async (t) => {
+  const { values, midi } = await mixing(['band', 'piano'], { fx: false })
+  t.deepEqual(values, [
+    'tdrums auto:pads+faders+active+active-knobs',
+    'TSOUNDKIT_FADER=2 tbass auto:faders+active+active-knobs',
+    'TSOUNDKIT_FADER=3 tsynth auto:faders+active+active-knobs',
+    'TSOUNDKIT_FADER=4 tpiano auto:faders+active+active-knobs',
+  ])
+  t.deepEqual(midi, [
+    '  MIDI: from every MIDI device, the keys, knobs and buttons go to tPiano first, and the device or track buttons switch between tPiano, tDrums, tBass and tSynth; the pads to tDrums; a fader each for how loud tDrums, tBass, tSynth and tPiano are, from the left. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those',
+  ])
+})
+
+test('tFx keeps the knobs, and the faders are still a mixer', async (t) => {
+  const { values } = await mixing(['band'])
+  t.deepEqual(values, [
+    'tdrums auto:pads+faders+active',
+    'TSOUNDKIT_FADER=2 tbass auto:faders+active',
+    'TSOUNDKIT_FADER=3 tsynth auto:faders+active',
+    'tfx auto:knobs+faders',
+  ])
+})
+
+test('an app picked for the knobs has them and the faders for good', async (t) => {
+  const { values } = await mixing(['band'], { fx: false, midiKnobs: 'bass' })
+  t.deepEqual(values, [
+    'tdrums auto:pads+active',
+    'tbass auto:knobs+faders+active',
+    'tsynth auto:active',
+  ])
+})
+
+test('an older app has no fader and leaves the knobs alone', async (t) => {
+  const { commands } = await printed(
+    ['band'],
+    { fx: false },
+    { parts: ALL, active: ['tdrums'], mixer: ['tbass', 'tsynth'] }
+  )
+  t.deepEqual(
+    commands.map((line) => line.replaceAll(/ --sync| --midi/gv, '')),
+    [
+      'tdrums auto:pads+active',
+      'tbass auto:faders+active+active-knobs',
+      'TSOUNDKIT_FADER=2 tsynth auto:faders+active+active-knobs',
+    ]
+  )
+})
+
+test('parts that leave the knobs and faders out are respected', async (t) => {
+  const { values } = await mixing(['band'], {
+    fx: false,
+    midi: 'auto:pads+active',
+  })
+  t.deepEqual(values, [
+    'tdrums auto:pads+active',
+    'tbass auto:active',
+    'tsynth auto:active',
+  ])
+  t.is(readMidiHelp('  --midi  auto:active+active-knobs'), 'mixer')
 })
