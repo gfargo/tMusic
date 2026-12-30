@@ -145,6 +145,31 @@ What tmusic passes wins over a `midi` setting in an app's own settings file.
 
 An app stops on a flag it doesn't know, and older versions have no `--midi`. So before a jam starts, tmusic reads each app's `--help` and leaves the flag out for one that doesn't list it, and the summary says so. For an app that isn't installed it asks the version npx would run, so npx may fetch it then, even with `--dry-run`. If the usual app for the keys has no `--midi`, the next one in the order that has it plays them.
 
+## In a key
+
+Playing beside a handpan, a harmonica or a flute? Put the whole jam in its scale:
+
+```sh
+tmusic key "D celtic"
+```
+
+Every app then plays only those notes: a key next to one plays the nearest that fits, on the letters and on a MIDI keyboard. tSynth and tBand change their chords to fit too, and tBand moves its song to the key. The drums stay as they are, and so does what the others have already recorded. It works while a jam plays, and later jams start in it. `tmusic key` alone says which it is, with the harmonicas that have every note, and `tmusic key off` ends it. `--key` sets it for one jam only: `tmusic band --key "C harmonica 2nd"`.
+
+Name it by:
+
+|                                  |                                                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| A scale                          | `"D celtic"` (or `amara`), `"D kurd"`, `"Am"`, `"E dorian"`, `"G mixolydian"`, `"G minor pentatonic"`, `"A blues"`, `"D hijaz"`, `"E pygmy"` |
+| A harmonica                      | `"C harmonica"`, `"A minor harmonica"`, or with the position you play it in: `"C harmonica 2nd"` is G mixolydian                             |
+| A flute                          | `"D whistle"`, `"A native american flute"`, `"E bansuri"`, `"C ocarina"`, `"G pan flute"`                                                    |
+| Others with a scale of their own | `"C kalimba"`, `"C tongue drum"`, `"D dulcimer"`, `"D koto"`                                                                                 |
+| Those that play every note       | `"G ukulele"`, `"D violin"`, `"G guitar"`, `"C recorder"`: the major scale of the key you name                                               |
+| Its notes, the main one first    | `"D3 A3 C4 D4 E4 F4 G4 A4 C5"`                                                                                                               |
+
+Handpans vary by maker, so if the name doesn't match yours, list its notes. An instrument tuned to something other than A = 440 Hz still sounds a little off beside the apps, which always play at 440.
+
+Changing the key in a jam takes every app at tSoundKit 0.42 or newer, so update them together.
+
 ## The window
 
 Inside tmux, the jam opens in a new window of the session you're in. Outside it, tmusic starts a session called `tmusic` and shows it in this terminal.
@@ -233,6 +258,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 --midi-keys     The app the keys play first: --midi-keys bass (otherwise piano, synth, bass, band, sampler or drums, the first in the jam)
 --midi-pads     The app the drum pads play (otherwise tDrums, tSampler or tBand, the first in the jam)
 --midi-knobs    The app the knobs and faders move (otherwise tFx)
+--key           The scale every app plays in, such as --key "D celtic", or off (see In a key; otherwise the one tmusic key keeps)
 --no-tmux       Print one command per terminal instead of using tmux
 --open          Open each app in a tab of its own instead: kitty, WezTerm, iTerm2 or macOS Terminal
 --dry-run       Say what would start, and where, without starting it

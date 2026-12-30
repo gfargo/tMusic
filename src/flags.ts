@@ -16,6 +16,8 @@ export const FLAGS = {
   midiKeys: { type: 'string' },
   midiPads: { type: 'string' },
   midiKnobs: { type: 'string' },
+  // The scale every app plays in, over the one `tmusic key` keeps. `off` is none.
+  key: { type: 'string' },
   // `--no-tmux` turns it off.
   tmux: { type: 'boolean' },
   open: { type: 'boolean' },

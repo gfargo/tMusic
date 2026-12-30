@@ -1,5 +1,6 @@
 import { APPS, appNamed, type App } from './apps.js'
 import { takeMidi, takeTempo } from './args.js'
+import { jamKey, keyLine, keyProblem } from './key.js'
 import {
   appCommands,
   launchOf,
@@ -69,6 +70,7 @@ export type JamRequest = {
   readonly midiKeys?: string
   readonly midiPads?: string
   readonly midiKnobs?: string
+  readonly key?: string
   readonly passThrough: readonly string[]
   readonly dryRun?: boolean
 }
@@ -97,6 +99,10 @@ export type JamDeps = {
   readonly interactive: boolean
   readonly lastFile: string
   readonly syncAddress: string
+  /**
+  The key `tmusic key` keeps jams in.
+  */
+  readonly keptKey?: string | undefined
   /**
   Get the shared beat ready, and say whether apps are already playing on
   it.
@@ -438,6 +444,14 @@ export const startJam = async (
     return 2
   }
 
+  const wrongKey =
+    request.key === undefined ? undefined : keyProblem(request.key)
+  if (wrongKey !== undefined) {
+    deps.error(wrongKey)
+    return 2
+  }
+
+  const key = request.key === undefined ? deps.keptKey : jamKey(request.key)
   const { midi: everyApp, rest: passThrough } = takeMidi(fromDashes.rest)
   const midi: MidiRequest = {
     midi: request.midi,
@@ -459,6 +473,7 @@ export const startJam = async (
     playsFirst: firstToPlay(midiPlan),
     mixer: midiPlan.mixer,
     turns: midiPlan.turns,
+    key,
     which: deps.which,
   })
   const leader = commands.find((command) => command.leads)
@@ -467,6 +482,7 @@ export const startJam = async (
       `tmusic: ${appNames(commands)}${leader === undefined ? '' : ', on one beat'}`,
       ...sourceLines(commands, tempo),
       ...midiLines(lineup, midiPlan, midi, support),
+      ...(key === undefined ? [] : [`  Key: ${keyLine(key)}`]),
       ...notes.map((note) => `  (${note})`),
       ...(tempo !== undefined && leader === undefined
         ? [`  (no app here takes a tempo, so ${tempo} BPM goes unused)`]
@@ -489,6 +505,7 @@ export const startJam = async (
       ...(tempo !== undefined && { tempo }),
       ...(request.midi !== undefined && { midi: request.midi }),
       ...midiPicks(request),
+      ...(request.key !== undefined && { key: request.key }),
       passThrough: fromDashes.rest,
       tmux: request.tmux !== false,
       open: request.open === true,
@@ -574,7 +591,9 @@ export const againJam = async (
   }
 
   const { jam } = read
+  const key = typed.key ?? jam.key
   const request: JamRequest = {
+    ...(key !== undefined && { key }),
     words: jam.apps.map((name) => appWord(name)),
     fx: typed.fx ?? jam.fx,
     tmux: typed.tmux ?? jam.tmux,
@@ -600,6 +619,7 @@ export const againJam = async (
     ...(request.tempo !== undefined && { tempo: request.tempo }),
     ...(request.midi !== undefined && { midi: request.midi }),
     ...midiPicks(request),
+    ...(key !== undefined && { key }),
   })
   deps.out(`Again: tmusic ${shellLine(words)}${request.open ? ' --open' : ''}`)
   return startJam(request, deps)
