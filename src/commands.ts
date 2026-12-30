@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { FIRST_APP } from '@gfargo/tsoundkit/jam'
+import { FADER, FIRST_APP } from '@gfargo/tsoundkit/jam'
 import type { App } from './apps.js'
 import { jamApps, leaderOf, type Lineup } from './lineup.js'
 
@@ -82,6 +82,10 @@ export type CommandOptions = {
   */
   readonly playsFirst?: App | undefined
   /**
+  The apps with a fader each, from the left.
+  */
+  readonly mixer?: readonly App[]
+  /**
   The apps that take turns at a MIDI controller, which goes over `--sync`.
   */
   readonly turns?: readonly App[]
@@ -118,6 +122,7 @@ export const appCommands = (
     tempo,
     midiFor,
     playsFirst,
+    mixer = [],
     turns = [],
     which,
   }: CommandOptions
@@ -134,7 +139,12 @@ export const appCommands = (
       ...passThrough,
       ...(leads && tempo !== undefined ? ['--tempo', tempo] : []),
     ]
-    const before = app === playsFirst ? [`${FIRST_APP}=${app.bin}`] : []
+    const fader = mixer.indexOf(app) + 1
+    const before = [
+      ...(app === playsFirst ? [`${FIRST_APP}=${app.bin}`] : []),
+      // The first is every app's own when nobody says.
+      ...(fader > 1 ? [`${FADER}=${fader}`] : []),
+    ]
     return {
       app,
       ...launch,

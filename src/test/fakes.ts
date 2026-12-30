@@ -121,6 +121,7 @@ export const fakeDeps = ({
   midi = [] as string[],
   parts = [] as string[],
   active = [] as string[],
+  mixer = [] as string[],
   windows = false,
 } = {}): Captured & { tmux: FakeTmux } => {
   const out: string[] = []
@@ -144,6 +145,10 @@ export const fakeDeps = ({
     async askMidi(argv) {
       const named = (bin: string): boolean =>
         argv.at(-1)!.replace('@latest', '').endsWith(`/${bin}`)
+      if (mixer.some((bin) => named(bin))) {
+        return 'mixer'
+      }
+
       if (active.some((bin) => named(bin))) {
         return 'active'
       }

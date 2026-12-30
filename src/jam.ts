@@ -457,6 +457,7 @@ export const startJam = async (
     tempo,
     midiFor: midiPlan.valueFor,
     playsFirst: firstToPlay(midiPlan),
+    mixer: midiPlan.mixer,
     turns: midiPlan.turns,
     which: deps.which,
   })
