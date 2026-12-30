@@ -21,6 +21,7 @@ import type { FxPlace } from './layout.js'
 import { lastJamPath } from './last.js'
 import { SESSION, systemTmux, Tmux } from './tmux.js'
 import { systemUpdateDeps, updateCommandLine, watchUpdates } from './updates.js'
+import { jamKey, keyCommand } from './key.js'
 import { lightsCommand } from './lights.js'
 import { PRESETS } from './lineup.js'
 import { askMidi, MIDI_OFF } from './midi.js'
@@ -33,6 +34,8 @@ const help = `
     $ tmusic list               The presets and the apps
     $ tmusic again              Start the last jam again, as it was
     $ tmusic stop               End the jam running in tmux
+    $ tmusic key <scale>|off    Keep every app in one scale, now and in later
+                                jams (see Key)
     $ tmusic lights on|off      Let the apps use a controller's screen and
                                 pad lights, or not (see MIDI)
     $ tmusic update             Update tmusic and the apps, asking first
@@ -58,6 +61,8 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
                     MIDI)
     --midi-pads     The app the drum pads play
     --midi-knobs    The app the knobs and faders move
+    --key           The scale for this jam, such as --key "D celtic", or off
+                    (see Key)
     --no-tmux       Print one command per terminal instead of using tmux
     --open          Open each app in a tab of its own instead: kitty,
                     WezTerm, iTerm2 or macOS Terminal
@@ -93,6 +98,20 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
 
     A Launchkey MK3 shows the app being played on its screen and colors its
     pads. tmusic lights off leaves it alone, such as for a DAW.
+
+  Key
+    In a key, every app plays only its notes: a key next to one plays the
+    nearest that fits, so whatever you play goes with the instrument beside
+    you. Drums stay as they are. Name it by
+      a scale        "D celtic" (or amara), "D kurd", "Am", "E dorian",
+                     "G minor pentatonic", "A blues", "D hijaz"
+      an instrument  "C harmonica", "C harmonica 2nd" (played in 2nd
+                     position), "D whistle", "A native american flute",
+                     "C kalimba", "D dulcimer", "G ukulele"
+      its notes      "D3 A3 C4 D4 E4 F4 G4", the main one first
+      $ tmusic key "D celtic"
+      $ tmusic band --key "C harmonica 2nd"
+      $ tmusic key off
 
   tmux
     In tmux, the jam opens in a new window; otherwise in a new session
@@ -177,6 +196,7 @@ const deps: JamDeps = {
   interactive: process.stdin.isTTY && process.stdout.isTTY,
   lastFile: lastJamPath(),
   syncAddress: syncAddress(),
+  keptKey: jamKey(undefined),
   prepareSync,
   askMidi,
   platform: process.platform,
@@ -199,6 +219,7 @@ const request = (words: readonly string[]): JamRequest => ({
   ...(typeof flags.midiKeys === 'string' && { midiKeys: flags.midiKeys }),
   ...(typeof flags.midiPads === 'string' && { midiPads: flags.midiPads }),
   ...(typeof flags.midiKnobs === 'string' && { midiKnobs: flags.midiKnobs }),
+  ...(flags.key !== undefined && { key: flags.key }),
   passThrough,
   dryRun: flags.dryRun === true,
 })
@@ -246,6 +267,24 @@ switch (command) {
       process.exitCode = stopJam(deps)
     }
 
+    break
+  }
+
+  case 'key': {
+    if (passThrough.length > 0) {
+      console.error('tmusic key takes no flags after --')
+      process.exitCode = 2
+      break
+    }
+
+    const { text, status } = await keyCommand(rest)
+    if (status === 0) {
+      console.log(text)
+    } else {
+      console.error(text)
+    }
+
+    process.exitCode = status
     break
   }
 

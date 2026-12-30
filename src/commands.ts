@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { FADER, FIRST_APP } from '@gfargo/tsoundkit/jam'
+import { KEY_VARIABLE } from '@gfargo/tsoundkit/scales'
 import type { App } from './apps.js'
 import { jamApps, leaderOf, type Lineup } from './lineup.js'
 
@@ -89,6 +90,10 @@ export type CommandOptions = {
   The apps that take turns at a MIDI controller, which goes over `--sync`.
   */
   readonly turns?: readonly App[]
+  /**
+  The scale every app plays in.
+  */
+  readonly key?: string | undefined
   readonly which: Which
 }
 
@@ -124,6 +129,7 @@ export const appCommands = (
     playsFirst,
     mixer = [],
     turns = [],
+    key,
     which,
   }: CommandOptions
 ): AppCommand[] => {
@@ -144,6 +150,7 @@ export const appCommands = (
       ...(app === playsFirst ? [`${FIRST_APP}=${app.bin}`] : []),
       // The first is every app's own when nobody says.
       ...(fader > 1 ? [`${FADER}=${fader}`] : []),
+      ...(key === undefined ? [] : [`${KEY_VARIABLE}=${key}`]),
     ]
     return {
       app,
@@ -165,8 +172,17 @@ in single quotes.
 export const shellQuote = (word: string): string =>
   SAFE_WORD.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`
 
+/**
+A command as a shell reads it. In a variable set in front of it only the value
+is quoted, or it would be taken for the command.
+*/
 export const shellLine = (argv: readonly string[]): string =>
-  argv.map((word) => shellQuote(word)).join(' ')
+  argv
+    .map((word) => {
+      const name = /^[A-Z_]+=/v.exec(word)?.[0] ?? ''
+      return name + (word === name ? '' : shellQuote(word.slice(name.length)))
+    })
+    .join(' ')
 
 /**
 How long a follower waits for the leader's beat before starting anyway:

@@ -26,6 +26,7 @@ export type LastJam = {
   readonly midiKeys?: string
   readonly midiPads?: string
   readonly midiKnobs?: string
+  readonly key?: string
   /**
   The flags from after `--`, as typed (the tempo is kept on its own).
   */
@@ -99,7 +100,7 @@ export const parseLastJam = (value: unknown): LastJam | undefined => {
     isStringList(jam['passThrough']) &&
     typeof jam['tmux'] === 'boolean' &&
     typeof jam['open'] === 'boolean' &&
-    ['tempo', 'midi', 'midiKeys', 'midiPads', 'midiKnobs'].every(
+    ['tempo', 'midi', 'midiKeys', 'midiPads', 'midiKnobs', 'key'].every(
       (name) => jam[name] === undefined || typeof jam[name] === 'string'
     )
   if (!lineupOk || !flagsOk || jam['version'] !== 1) {
@@ -154,6 +155,7 @@ export const jamWords = (jam: LastJam): string[] => [
   ...(jam.midiKeys === undefined ? [] : ['--midi-keys', jam.midiKeys]),
   ...(jam.midiPads === undefined ? [] : ['--midi-pads', jam.midiPads]),
   ...(jam.midiKnobs === undefined ? [] : ['--midi-knobs', jam.midiKnobs]),
+  ...(jam.key === undefined ? [] : ['--key', jam.key]),
   ...(jam.tmux ? [] : ['--no-tmux']),
   ...(jam.passThrough.length > 0 ? ['--', ...jam.passThrough] : []),
 ]

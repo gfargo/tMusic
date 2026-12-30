@@ -90,6 +90,11 @@ export const APPS: readonly App[] = [
     tempo: false,
   }),
   app('synth', 'tSynth', [40, 18], { about: 'Leads, pads and an arpeggiator' }),
+  // It listens to the others and plays on them, with no beat of its own.
+  app('guide', 'tGuide', [40, 14], {
+    about: 'The chord now, and the chords that go next',
+    tempo: false,
+  }),
   // The effects follow the beat, for its echo, but never leads it.
   app('fx', 'tFx', [56, 18], {
     about: 'One reverb, echo and master for every app',
@@ -98,6 +103,11 @@ export const APPS: readonly App[] = [
 ]
 
 export const FX_NAME = 'fx'
+
+/**
+The app that plays its chords on another one.
+*/
+export const GUIDE_NAME = 'guide'
 
 /**
 The app a word names: its short name (`drums`), its command (`tdrums`), its

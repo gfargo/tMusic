@@ -36,6 +36,11 @@ export const PRESETS: readonly Preset[] = [
     apps: ['band', 'piano'],
     about: 'tBand plays the backing, tPiano plays over it',
   },
+  {
+    name: 'learn',
+    apps: ['piano', 'bass', 'guide'],
+    about: 'Piano and bass, with tGuide to show which chords go next',
+  },
 ]
 
 export const findPreset = (word: string): Preset | undefined =>
