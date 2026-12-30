@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/gfargo/tMusic/compare/v0.5.0...v0.6.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* tmusic update, and one line when something is out of date ([#25](https://github.com/gfargo/tMusic/issues/25)) ([24e095c](https://github.com/gfargo/tMusic/commit/24e095c302a5269c829a1bcdac8bdf4c8bc60404))
+
 ## [0.5.0](https://github.com/gfargo/tMusic/compare/v0.4.2...v0.5.0) (2026-12-29)
 
 
