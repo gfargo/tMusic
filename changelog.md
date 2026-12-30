@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/gfargo/tMusic/compare/v0.6.0...v0.7.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* a fader for each app, and knobs that follow the app being played ([#27](https://github.com/gfargo/tMusic/issues/27)) ([25dd814](https://github.com/gfargo/tMusic/commit/25dd814874a557ff3fbea1ad0c33fb8bd5045ba8))
+
 ## [0.6.0](https://github.com/gfargo/tMusic/compare/v0.5.0...v0.6.0) (2026-12-30)
 
 
