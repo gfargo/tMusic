@@ -17,6 +17,7 @@ Start the tMusic terminal apps together, in time.
 - **Installed or not**: each app runs its installed command, or the latest version through npx
 - **No tmux? No problem**: tmusic prints the command for each terminal, or opens a tab for each one in kitty, WezTerm, iTerm2 or macOS Terminal
 - **One MIDI controller for the whole jam**: its device or track buttons pick the app you play, record and loop work that app, the pads play tDrums and the knobs move tFx
+- **A guide to the chords**: add `guide`, and [tGuide](https://github.com/gfargo/tGuide) names the chord the jam is playing and lights the pads that go well next
 - **`tmusic again`** starts the last jam again, with its layout and flags
 
 ## Install
@@ -50,7 +51,7 @@ Prefix then D leaves the jam playing, and tmux attach -t tmusic comes back to it
 
 ## Apps and presets
 
-![tmusic list: the presets (band, rhythm, keys, beats, live) with the apps in each, then the apps with their commands, the smallest pane each one draws in, and what each one is for](media/tmusic-list.svg)
+![tmusic list: the presets (band, rhythm, keys, beats, live, learn) with the apps in each, then the apps with their commands, the smallest pane each one draws in, and what each one is for](media/tmusic-list.svg)
 
 Name apps by their short name (`drums`), their command (`tdrums`) or their package (`@gfargo/tdrums`), and mix them with presets: `tmusic beats bass`. An app named twice plays once. `tmusic list` shows them all.
 
@@ -62,6 +63,7 @@ Name apps by their short name (`drums`), their command (`tdrums`) or their packa
 | `band`    | [tBand](https://github.com/gfargo/tBand)           | 56×18         |
 | `sampler` | [tSampler](https://github.com/gfargo/tSampler)     | 50×16         |
 | `synth`   | [tSynth](https://github.com/gfargo/tSynth)         | 40×18         |
+| `guide`   | [tGuide](https://github.com/gfargo/tGuide)         | 40×14         |
 | `fx`      | [tFx](https://github.com/gfargo/tFx), in every jam | 56×18         |
 
 | Preset   | Apps                 | For                                                  |
@@ -71,6 +73,7 @@ Name apps by their short name (`drums`), their command (`tdrums`) or their packa
 | `keys`   | piano + synth        | Piano and synth, to loop one and play the other      |
 | `beats`  | drums + sampler      | A beat, and your own sounds to chop and play over it |
 | `live`   | band + piano         | tBand plays the backing, tPiano plays over it        |
+| `learn`  | piano + bass + guide | Play, with tGuide to show which chords go next       |
 
 tFx joins each one unless you add `--no-fx`. The apps send to it on their own while it runs.
 
@@ -108,7 +111,7 @@ The apps can each be played from a MIDI keyboard or pads, and on its own each on
 | Part                     | Goes to                                                                                               | Another app    |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- | -------------- |
 | Keys, wheels and buttons | The app you picked. At first, the first of these in the jam: piano, synth, bass, band, sampler, drums | `--midi-keys`  |
-| Drum pads                | tDrums, without it tSampler or tBand's drums track, otherwise the app with the keys                   | `--midi-pads`  |
+| Drum pads                | tGuide, without it tDrums, tSampler or tBand's drums track, otherwise the app with the keys           | `--midi-pads`  |
 | Knobs                    | tFx, where `L` puts one on a setting, otherwise the app you picked                                    | `--midi-knobs` |
 | Faders                   | One for each app, in the order they were started; the ninth is all of them. tFx can learn them too    | `--midi-knobs` |
 
@@ -169,6 +172,14 @@ Name it by:
 Handpans vary by maker, so if the name doesn't match yours, list its notes. An instrument tuned to something other than A = 440 Hz still sounds a little off beside the apps, which always play at 440.
 
 Changing the key in a jam takes every app at tSoundKit 0.42 or newer, so update them together.
+
+## Which chord next
+
+```sh
+tmusic learn --key "D celtic"
+```
+
+Add `guide` to any jam, as in `tmusic piano bass guide`, and [tGuide](https://github.com/gfargo/tGuide) names the chord the apps are playing, loops too. It shows every chord of the key, green for those that go best after it, with the notes in each. Its number keys play them on the app you are playing, and so do a controller's pads: on a Launchkey MK3 they light up in the same colors. The pads go to it before tDrums, and `--midi-pads drums` gives them back. Without a `--key` it guesses one from what you play.
 
 ## The window
 
@@ -256,7 +267,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 --fx-at         Where tFx goes: auto (default), side or top
 --midi          MIDI devices for the jam: auto (default: every one), off, or part of a device's name, and maybe parts of it, as in launchkey:keys+pads (--no-midi is the same as off)
 --midi-keys     The app the keys play first: --midi-keys bass (otherwise piano, synth, bass, band, sampler or drums, the first in the jam)
---midi-pads     The app the drum pads play (otherwise tDrums, tSampler or tBand, the first in the jam)
+--midi-pads     The app the drum pads play (otherwise tGuide, tDrums, tSampler or tBand, the first in the jam)
 --midi-knobs    The app the knobs and faders move (otherwise tFx)
 --key           The scale every app plays in, such as --key "D celtic", or off (see In a key; otherwise the one tmusic key keeps)
 --no-tmux       Print one command per terminal instead of using tmux

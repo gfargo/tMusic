@@ -36,6 +36,7 @@ test('every app maps to its own package and command', (t) => {
       'band tband @gfargo/tband',
       'sampler tsampler @gfargo/tsampler',
       'synth tsynth @gfargo/tsynth',
+      'guide tguide @gfargo/tguide',
       'fx tfx @gfargo/tfx',
     ]
   )

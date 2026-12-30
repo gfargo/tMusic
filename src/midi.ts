@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { andList } from '@gfargo/tsoundkit/help-text'
-import { findApp, FX_NAME, type App } from './apps.js'
+import { findApp, FX_NAME, GUIDE_NAME, type App } from './apps.js'
 import { jamApps, type Lineup } from './lineup.js'
 
 /**
@@ -159,8 +159,9 @@ const PICKS: Readonly<
     flag: '--midi-pads',
     what: 'pads',
     parts: ['pads'],
-    // TBand's pads play its drums track, whichever one is selected.
-    order: ['drums', 'sampler', 'band'],
+    // TGuide is in a jam for its chords, which the pads light up for. TBand's
+    // pads play its drums track, whichever one is selected.
+    order: [GUIDE_NAME, 'drums', 'sampler', 'band'],
   },
   midiKnobs: {
     flag: '--midi-knobs',
@@ -227,9 +228,14 @@ export type MidiPlan = {
 
 /**
 The apps a flag can pick: any with something to play, and tFx for the knobs.
+TGuide has only pads.
 */
 const pickable = (lineup: Lineup, pick: MidiPick): readonly App[] =>
-  pick === 'midiKnobs' ? jamApps(lineup) : lineup.apps
+  pick === 'midiPads'
+    ? lineup.apps
+    : (pick === 'midiKnobs' ? jamApps(lineup) : lineup.apps).filter(
+        ({ name }) => name !== GUIDE_NAME
+      )
 
 /**
 Why a request for MIDI can't be met, or nothing when it can.
@@ -347,7 +353,8 @@ const shareOut = (
 
 /**
 The apps that take turns at the keys, when the one that has them and another
-can, and the jam listens to both the keys and the buttons that switch.
+can, and the jam listens to both the keys and the buttons that switch. With
+tGuide even one on its own is in turn: that is the app its chords play on.
 */
 const takeTurns = (
   lineup: Lineup,
@@ -360,7 +367,8 @@ const takeTurns = (
   const able = lineup.apps.filter(
     (app) => (app.sync || app.syncsForTurns) && takesTurns(support.get(app))
   )
-  return first !== undefined && able.includes(first) && able.length > 1
+  const fewest = lineup.apps.some(({ name }) => name === GUIDE_NAME) ? 1 : 2
+  return first !== undefined && able.includes(first) && able.length >= fewest
     ? [first, ...able.filter((app) => app !== first)]
     : []
 }
@@ -684,7 +692,7 @@ export const midiLines = (
           ? []
           : [`${partsText(always)} to ${app.title}`]
       })
-      return `from ${devicesText(device)}, the ${plan.knobsTakeTurns ? 'keys, knobs and buttons' : 'keys and buttons'} go to ${turns[0]!.title} first, and the device or track buttons switch between ${titles(turns)}${rest.map((each) => `; ${each}`).join('')}${mixed}${others}${canChoose ? '. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those' : ''}`
+      return `from ${devicesText(device)}, the ${plan.knobsTakeTurns ? 'keys, knobs and buttons' : 'keys and buttons'} go to ${turns[0]!.title}${turns.length > 1 ? ` first, and the device or track buttons switch between ${titles(turns)}` : ''}${rest.map((each) => `; ${each}`).join('')}${mixed}${others}${canChoose ? '. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those' : ''}`
     }
 
     if (gets.size === 1 && first[1].length === MIDI_PARTS.length) {

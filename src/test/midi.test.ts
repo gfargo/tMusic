@@ -6,7 +6,16 @@ import { readLastJam } from '../last.js'
 import { askMidi, readMidi, readMidiHelp } from '../midi.js'
 import { fakeDeps, fakeTmux, temporaryFolder } from './fakes.js'
 
-const ALL = ['tdrums', 'tpiano', 'tbass', 'tband', 'tsampler', 'tsynth', 'tfx']
+const ALL = [
+  'tdrums',
+  'tpiano',
+  'tbass',
+  'tband',
+  'tsampler',
+  'tsynth',
+  'tguide',
+  'tfx',
+]
 
 /**
 Start a jam without tmux, with every app installed, and read back the
@@ -61,6 +70,7 @@ test('who plays the keys in each preset, and in jams of one', async (t) => {
     [['keys'], 'tpiano'],
     [['beats'], 'tsampler'],
     [['live'], 'tpiano'],
+    [['learn'], 'tpiano'],
     [['drums'], 'tdrums'],
     [['tband'], 'tband'],
   ] as const) {
@@ -642,6 +652,50 @@ test('one app that takes turns, alone, has the buttons for good', async (t) => {
     'tsynth auto:active',
     'tfx auto:knobs+faders',
   ])
+})
+
+test('tGuide has the pads, and plays on an app that is in turn', async (t) => {
+  const guided = async (words: string[], more: Partial<JamRequest> = {}) => {
+    const { commands, midi } = await printed(words, more, {
+      parts: ['tguide', 'tfx'],
+      active: ['tdrums', 'tpiano', 'tbass'],
+    })
+    return { commands, midi: midi.join('\n') }
+  }
+
+  // One app alone has to be in turn too, to be the one its chords play on.
+  const alone = await guided(['piano', 'guide'], { fx: false })
+  t.deepEqual(alone.commands, [
+    'tpiano --sync --midi auto:knobs+faders+active',
+    'tguide --sync --midi auto:pads',
+  ])
+  t.regex(
+    alone.midi,
+    /the keys and buttons go to tPiano; .*the pads to tGuide/v
+  )
+
+  const { commands } = await guided(['drums', 'bass', 'guide'])
+  t.deepEqual(commands, [
+    'tdrums --sync --midi auto:active',
+    'tbass --sync --midi auto:active',
+    'tguide --sync --midi auto:pads',
+    'tfx --sync --midi auto:knobs+faders',
+  ])
+
+  const back = await guided(['drums', 'guide'], {
+    midiPads: 'drums',
+    fx: false,
+  })
+  t.deepEqual(back.commands, [
+    'tdrums --sync --midi auto:pads+knobs+faders+active',
+    'tguide --sync --midi off',
+  ])
+})
+
+test('tGuide has no keys and no knobs to pick it for', async (t) => {
+  const { code, errors } = await printed(['learn'], { midiKeys: 'guide' })
+  t.not(code, 0)
+  t.regex(errors.join('\n'), /\(piano, bass\): tGuide has no keys to play/v)
 })
 
 test('no turns without the keys and the buttons', async (t) => {
