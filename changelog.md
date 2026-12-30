@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/gfargo/tMusic/compare/v0.7.0...v0.8.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* one key for the whole jam, and tGuide to show which chords go next ([#31](https://github.com/gfargo/tMusic/issues/31)) ([100919c](https://github.com/gfargo/tMusic/commit/100919c88317dba064a6228d7ca0d8a8576b6377))
+
+
+### 📝 Documentation
+
+* link the MIDI guide, and correct what the readme says about MIDI ([#29](https://github.com/gfargo/tMusic/issues/29)) ([d1620a7](https://github.com/gfargo/tMusic/commit/d1620a71aebf6753f1553395fe6d6c21de04ba0a))
+
 ## [0.7.0](https://github.com/gfargo/tMusic/compare/v0.6.0...v0.7.0) (2026-12-30)
 
 
