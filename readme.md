@@ -97,8 +97,8 @@ The apps can each be played from a MIDI keyboard or pads, and on its own each on
 - **Going to a pane works too**: click an app's pane, or move to it with tmux's keys, and the controller plays that app. For this tmusic turns on tmux's `focus-events`, for the whole tmux server; only programs that ask for it notice. With `--open`, going to an app's tab does the same. tFx has no keys to play, so its pane leaves the controller where it is.
 - **Play, Stop, Record and Loop** work the loop of the app you're playing. Loop closes a take without recording over it. **Stop twice** stops every app.
 - **Track ◀ ▶**, on a controller with the two device buttons, change what that app plays: the pattern in tDrums and tBass, the track in tBand and the saved set in tSampler. tPiano and tSynth have one loop each, so there they do nothing.
-- **Up and down, Click, Quantise and Undo**, where your controller has them, change that app's sound (the kit in tDrums, the slice in tSampler), its click, its grid and its last layer. ▶ (scene launch) plays from the top and Stop Solo Mute mutes the app.
-- **A Launchkey MK3 shows it all**: its screen names the app you're playing and says when it records, and its pads light up in the colors of the drums or slices they play. It goes back to normal when the jam ends. `tmusic lights off` leaves the keyboard alone from then on, such as for a DAW, and `tmusic lights on` brings it back. Update all the apps together: one older than tDrums 0.31, tBass 0.19, tSynth 0.17, tPiano 0.37, tBand 0.34 or tSampler 0.19 can't hear the pads and buttons while another uses the lights.
+- **Up and down, Click, Quantise and Undo**, where your controller has them, change that app's sound (the kit in tDrums, the slice in tSampler), its click, its grid and its last layer. Hold Undo to clear the app's loop, track or pattern, and press it again to bring it back. Capture MIDI keeps what you just played, though nothing was recording: in tPiano and tSynth as a loop, or a layer over the one playing, in tBand as a layer, and in tDrums and tBass in the pattern. ▶ (scene launch) plays from the top and Stop Solo Mute mutes the app.
+- **A Launchkey MK3 shows it all**: its screen names the app you're playing says when it records, shows a knob's name and setting as you turn it, and its pads light up in the colors of the drums or slices they play. It goes back to normal when the jam ends. `tmusic lights off` leaves the keyboard alone from then on, such as for a DAW, and `tmusic lights on` brings it back. Update all the apps together: one older than tDrums 0.31, tBass 0.19, tSynth 0.17, tPiano 0.37, tBand 0.34 or tSampler 0.19 can't hear the pads and buttons while another uses the lights.
 - **What's looping goes on** as you switch, so you can record a bass line, press Device Lock and play over it.
 
 | Part                     | Goes to                                                                                               | Another app    |
@@ -175,6 +175,22 @@ Would open the tmux session tmusic (160×47): tFx along the top, the others side
 
 The last jam is kept in `last-jam.json` in tmusic's config folder, the folder the other apps' settings use: `~/.config/tmusic` on Linux, `~/Library/Application Support/tmusic` on macOS and `%APPDATA%\tmusic` on Windows (or `$TSOUNDKIT_CONFIG_DIR/tmusic` when that is set).
 
+## Staying up to date
+
+```sh
+tmusic update
+```
+
+This lists which of tmusic and the apps have a newer version on npm, asks, then updates each one with the npm of the Node it's installed in. With a few versions of Node, as nvm keeps them, it finds every copy on your PATH, and only those. `--yes` skips the question. It won't update under a running jam, and it leaves copies installed with pnpm, yarn or bun to them, printing the command for each.
+
+You don't have to remember to look. As a jam starts, tmusic asks npm in the background, once a day at most, and when the jam ends or you leave it, one line says what's new:
+
+```text
+Updates: tBass 0.19.1 (you have 0.19.0). Run tmusic update
+```
+
+An app you run on its own says the same for itself once a day, and prints how to update when you quit. Nothing updates by itself, and npm only gets a plain request for each package's version. Offline, in CI and with `npx`, nothing is said. `tmusic update off` stops the looking for tmusic and every app, and `tmusic update on` brings it back; `TSOUNDKIT_UPDATES=off` does it for one run.
+
 ## Without tmux
 
 When tmux isn't installed, or with `--no-tmux`, tmusic prints the command for each terminal, leader first:
@@ -215,6 +231,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 --no-tmux       Print one command per terminal instead of using tmux
 --open          Open each app in a tab of its own instead: kitty, WezTerm, iTerm2 or macOS Terminal
 --dry-run       Say what would start, and where, without starting it
+--yes, -y       For tmusic update: don't ask first
 ```
 
 `TMUSIC_TMUX_SOCKET` puts the jam on a tmux server of its own (`tmux -L <name>`), apart from your other sessions.
