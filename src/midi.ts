@@ -30,6 +30,11 @@ which the device or track buttons pick: every app that takes it is in turn.
 const ACTIVE = 'active'
 
 /**
+The word for every part, all the time. For tmusic that is the whole device.
+*/
+const ALL = 'all'
+
+/**
 The word for the knobs of the app being played, in the same way.
 */
 const ACTIVE_KNOBS = 'active-knobs'
@@ -65,7 +70,8 @@ export const readMidi = (value: string): MidiSetting => {
   const hasParts =
     words.length > 0 &&
     words.every(
-      (word) => word === ACTIVE || word === ACTIVE_KNOBS || isPart(word)
+      (word) =>
+        word === ALL || word === ACTIVE || word === ACTIVE_KNOBS || isPart(word)
     )
   const name = hasParts ? value.slice(0, colon).trim() : value
   const word = name.trim().toLowerCase()
@@ -77,6 +83,7 @@ export const readMidi = (value: string): MidiSetting => {
     word === MIDI_AUTO || (hasParts && word === '') ? MIDI_AUTO : name
   const only = MIDI_PARTS.filter(
     (part) =>
+      words.includes(ALL) ||
       words.includes(part) ||
       (words.includes(ACTIVE) && ACTIVE_PARTS.includes(part)) ||
       (words.includes(ACTIVE_KNOBS) && part === 'knobs')
@@ -476,6 +483,16 @@ export const planMidi = (
       }
 
       if (everyApp) {
+        // Every part by name: an app told no more than the device takes turns
+        // with the others.
+        if (
+          setting.only === undefined &&
+          setting.device !== MIDI_OFF &&
+          takesTurns(takes)
+        ) {
+          return `${setting.device}:${MIDI_PARTS.join('+')}`
+        }
+
         // It would take the parts for a device's name.
         return !canSplit(takes) && setting.only !== undefined
           ? MIDI_OFF

@@ -9,6 +9,7 @@ import {
   tmuxLayout,
   tooSmallText,
   type Box,
+  type FxPlace,
   type Layout,
   type LayoutResult,
   type Size,
@@ -17,12 +18,7 @@ import {
 const apps = (...names: string[]) => names.map((name) => appNamed(name))
 const fx = appNamed('fx')
 
-const plan = (
-  size: Size,
-  names: string[],
-  withFx = true,
-  place?: 'side' | 'top'
-) => {
+const plan = (size: Size, names: string[], withFx = true, place?: FxPlace) => {
   const result = planLayout(
     size,
     apps(...names),
@@ -171,6 +167,44 @@ test('one app alone fills the window, or says so', (t) => {
     columns: 44,
     rows: 12,
   })
+})
+
+test('four apps go around tFx in the corner, which has a third of the top', (t) => {
+  // The window of a real jam.
+  const size = { columns: 214, rows: 44 }
+  const names = ['piano', 'bass', 'synth', 'drums']
+  const layout = fitted(plan(size, names))
+  t.is(layout.fxAt, 'corner')
+  t.deepEqual(layout.rows, [2, 2])
+  t.deepEqual(layout.boxes, [
+    { x: 0, y: 0, width: 71, height: 22 },
+    { x: 72, y: 0, width: 71, height: 22 },
+    { x: 0, y: 23, width: 107, height: 21 },
+    { x: 108, y: 23, width: 106, height: 21 },
+    { x: 144, y: 0, width: 70, height: 22 },
+  ])
+  fits(t, layout, [...apps(...names), fx])
+  t.true(
+    tmuxLayout(layout, [1, 2, 3, 4, 5]).endsWith(
+      '214x44,0,0[214x22,0,0{71x22,0,0,1,71x22,72,0,2,70x22,144,0,5},214x21,0,23{107x21,0,23,3,106x21,108,23,4}]'
+    )
+  )
+  t.deepEqual(leafOrder(layout.tree), [0, 1, 4, 2, 3])
+})
+
+test('the corner works for any number of apps, and says what it needs', (t) => {
+  const names = ['drums', 'piano', 'bass', 'band', 'sampler', 'synth']
+  for (let count = 1; count <= names.length; count++) {
+    const some = names.slice(0, count)
+    const smallest = needed(
+      plan({ columns: 60, rows: 10 }, some, true, 'corner')
+    )
+    for (const size of [smallest, { columns: 240, rows: 80 }]) {
+      const layout = fitted(plan(size, some, true, 'corner'))
+      t.is(layout.fxAt, 'corner')
+      fits(t, layout, [...apps(...some), fx])
+    }
+  }
 })
 
 test('tFx stays where it is told to go', (t) => {

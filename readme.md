@@ -185,7 +185,17 @@ Add `guide` to any jam, as in `tmusic piano bass guide`, and [tGuide](https://gi
 
 Inside tmux, the jam opens in a new window of the session you're in. Outside it, tmusic starts a session called `tmusic` and shows it in this terminal.
 
-tFx gets a strip as narrow as it can draw in, on the right or along the top, whichever leaves the other apps more room, and the others are tiled in the rest. `--fx-at side` or `--fx-at top` picks. Every pane is at least the size its app needs; when the window is too small for that, tmusic starts nothing and says how big it needs to be:
+With four or more apps, tFx goes in the corner with a third of the top row, when that fits. One or two apps sit beside it and the rest go below:
+
+```text
+┌─────────┬─────────┬─────────┐
+│ tPiano  │  tBass  │   tFx   │
+├─────────┴────┬────┴─────────┤
+│    tGuide    │    tDrums    │
+└──────────────┴──────────────┘
+```
+
+With fewer, it gets a strip as narrow as it can draw in, on the right or along the top. tmusic picks whichever leaves the other apps the most room, and `--fx-at corner`, `--fx-at side` or `--fx-at top` picks for it. Every pane is at least the size its app needs; when the window is too small for that, tmusic starts nothing and says how big it needs to be:
 
 ```text
 This jam needs a window of at least 140×39, so every app has room to draw, and this one is 120×30. Try fewer apps, or --no-fx, or a bigger window (or a smaller font).
@@ -264,7 +274,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 ```text
 --tempo, -t     Tempo for the leader to start the beat at, 40-240
 --no-fx         Leave tFx out (it joins every jam otherwise)
---fx-at         Where tFx goes: auto (default), side or top
+--fx-at         Where tFx goes: auto (default), corner (a third of the top row), side or top
 --midi          MIDI devices for the jam: auto (default: every one), off, or part of a device's name, and maybe parts of it, as in launchkey:keys+pads (--no-midi is the same as off)
 --midi-keys     The app the keys play first: --midi-keys bass (otherwise piano, synth, bass, band, sampler or drums, the first in the jam)
 --midi-pads     The app the drum pads play (otherwise tGuide, tDrums, tSampler or tBand, the first in the jam)
