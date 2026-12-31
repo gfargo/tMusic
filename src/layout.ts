@@ -11,17 +11,11 @@ export type Box = {
 
 /**
 Where tFx goes: beside the others, above them, in the corner with a third of
-the top row, or whichever fits best.
+the top row, or the first of those that fits.
 */
-export type FxPlace = 'auto' | 'corner' | 'side' | 'top'
+export type FxPlace = 'auto' | 'side' | 'top' | 'corner'
 
-export const FX_PLACES: readonly FxPlace[] = ['auto', 'corner', 'side', 'top']
-
-/**
-With this many apps tFx goes in the corner when nobody says and it fits: with
-fewer, the apps are better off in one row beside it.
-*/
-const CORNER_APPS = 4
+export const FX_PLACES: readonly FxPlace[] = ['auto', 'side', 'top', 'corner']
 
 /**
 The most apps beside tFx in the corner, so that each has a third as well.
@@ -259,7 +253,7 @@ const candidates = (
       ? ['none']
       : place === 'side' || place === 'top'
         ? [place]
-        : ['side', 'top']
+        : []
   for (let columns = 1; columns <= apps.length; columns++) {
     const counts = rowCounts(apps.length, columns)
     // The same row counts come back for more than one column count.
@@ -317,13 +311,47 @@ const candidates = (
 }
 
 /**
+How big a window of `size` gets when it grows to what's needed: of the sizes
+that would fit, the smallest of these is the nearest.
+*/
+const grown = (needed: Size, size: Size): number =>
+  Math.max(needed.columns, size.columns) * Math.max(needed.rows, size.rows)
+
+/**
+TFx on the side whenever that fits, then along the top, and in the corner
+before giving up.
+*/
+const planAnywhere = (
+  size: Size,
+  apps: readonly App[],
+  fx: App
+): LayoutResult => {
+  let nearest: LayoutResult | undefined
+  for (const place of ['side', 'top', 'corner'] as const) {
+    const result = planLayout(size, apps, fx, place)
+    if (result.ok) {
+      return result
+    }
+
+    if (
+      nearest === undefined ||
+      nearest.ok ||
+      grown(result.needed, size) < grown(nearest.needed, size)
+    ) {
+      nearest = result
+    }
+  }
+
+  return nearest!
+}
+
+/**
 Lay the jam out in a window of `size`: tFx (when there is one) in a strip
-as narrow as it can draw in, on the right or along the top, and the other
-apps tiled in the rest, each at least its minimum size. Of the ways that
-fit, the one with the most room for the most cramped app wins, and tFx on
-the side before the top. With many apps it goes in the corner instead, with a
-third of the top row, when that fits. When none fits, the window nearest this one
-that would.
+as narrow as it can draw in, on the right or along the top, or in the corner
+with a third of the top row, and the other apps tiled in the rest, each at
+least its minimum size. Of the ways to tile them that fit, the one with the
+most room for the most cramped app wins. When none fits, the window nearest
+this one that would.
 */
 export const planLayout = (
   size: Size,
@@ -331,22 +359,16 @@ export const planLayout = (
   fx?: App,
   place: FxPlace = 'auto'
 ): LayoutResult => {
-  if (fx !== undefined && place === 'auto' && apps.length >= CORNER_APPS) {
-    const corner = planLayout(size, apps, fx, 'corner')
-    if (corner.ok) {
-      return corner
-    }
+  if (fx !== undefined && place === 'auto') {
+    return planAnywhere(size, apps, fx)
   }
 
   const all = fx === undefined ? apps : [...apps, fx]
   let best: { layout: Layout; score: number } | undefined
   let smallest: Size | undefined
-  // Of the sizes that would fit, the one nearest this window.
-  const grown = (needed: Size) =>
-    Math.max(needed.columns, size.columns) * Math.max(needed.rows, size.rows)
   for (const candidate of candidates(size, apps, fx, place)) {
     const { needed } = candidate
-    if (smallest === undefined || grown(needed) < grown(smallest)) {
+    if (smallest === undefined || grown(needed, size) < grown(smallest, size)) {
       smallest = needed
     }
 

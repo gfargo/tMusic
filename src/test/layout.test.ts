@@ -103,16 +103,30 @@ test('a wide window: tFx narrow on the right, the rest side by side', (t) => {
   fits(t, layout, [...apps(...band), fx])
 })
 
-test('tFx goes where it leaves the others the most room', (t) => {
-  // On the side, the others would get two rows of 25: along the top, one
-  // row of 31.
-  const layout = fitted(plan({ columns: 200, rows: 50 }, band))
-  t.is(layout.fxAt, 'top')
-  t.deepEqual(layout.rows, [3])
-  t.deepEqual(layout.boxes[3], { x: 0, y: 0, width: 200, height: 18 })
-  const side = fitted(plan({ columns: 200, rows: 50 }, band, true, 'side'))
-  t.deepEqual(side.rows, [2, 1])
-  fits(t, side, [...apps(...band), fx])
+test('tFx goes on the side whenever it fits, even with less room', (t) => {
+  // Along the top the others would get one row of 31, on the side two rows
+  // of 25.
+  const size = { columns: 200, rows: 50 }
+  const layout = fitted(plan(size, band))
+  t.is(layout.fxAt, 'side')
+  t.deepEqual(layout.rows, [2, 1])
+  fits(t, layout, [...apps(...band), fx])
+
+  const five = ['piano', 'bass', 'guide', 'synth', 'drums']
+  const jam = fitted(plan({ columns: 214, rows: 44 }, five))
+  t.is(jam.fxAt, 'side')
+  t.deepEqual(jam.rows, [3, 2])
+  fits(t, jam, [...apps(...five), fx])
+})
+
+test('tFx goes in the corner only where nothing else fits', (t) => {
+  const five = ['piano', 'bass', 'guide', 'synth', 'drums']
+  const size = { columns: 150, rows: 41 }
+  t.false(plan(size, five, true, 'side').ok)
+  t.false(plan(size, five, true, 'top').ok)
+  const layout = fitted(plan(size, five))
+  t.is(layout.fxAt, 'corner')
+  fits(t, layout, [...apps(...five), fx])
 })
 
 test('a tall, narrow window puts tFx along the top', (t) => {
@@ -152,7 +166,7 @@ test('a window too small says how big it needs to be', (t) => {
   const smallest = needed(result)
   // The size it names does fit.
   fits(t, fitted(plan(smallest, band)), [...apps(...band), fx])
-  t.deepEqual(smallest, { columns: 197, rows: 20 })
+  t.deepEqual(smallest, { columns: 101, rows: 41 })
   t.is(
     tooSmallText(smallest, size, { appCount: 3, fx: true }),
     `This jam needs a window of at least ${smallest.columns}×${smallest.rows}, so every app has room to draw, and this one is 80×24. Try fewer apps, or --no-fx, or a bigger window (or a smaller font).`
@@ -173,7 +187,7 @@ test('four apps go around tFx in the corner, which has a third of the top', (t) 
   // The window of a real jam.
   const size = { columns: 214, rows: 44 }
   const names = ['piano', 'bass', 'synth', 'drums']
-  const layout = fitted(plan(size, names))
+  const layout = fitted(plan(size, names, true, 'corner'))
   t.is(layout.fxAt, 'corner')
   t.deepEqual(layout.rows, [2, 2])
   t.deepEqual(layout.boxes, [

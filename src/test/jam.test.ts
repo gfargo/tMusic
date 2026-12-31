@@ -51,7 +51,10 @@ test('a jam in a new tmux session, attached here', async (t) => {
   )
   t.false(commandOf(splits[0]!)[2]!.includes('--tempo'))
   const layout = tmux.calls.findLast((call) => call[0] === 'select-layout')!
-  t.regex(layout[3]!, /^[\da-f]{4},200x50,0,0\[200x18,0,0,3,/v)
+  t.regex(
+    layout[3]!,
+    /^[\da-f]{4},200x50,0,0\{143x50,0,0\[.*\],56x50,144,0,3\}$/v
+  )
   t.deepEqual(tmux.attached, [['attach-session', '-t', '=tmusic']])
   const text = out.join('\n')
   t.true(
@@ -66,7 +69,7 @@ test('a jam in a new tmux session, attached here', async (t) => {
   )
   t.true(
     text.includes(
-      'Started the tmux session tmusic: tFx along the top, the others side by side below it.'
+      'Started the tmux session tmusic: tFx on the right, the others in 2 rows (2 + 1).'
     )
   )
   t.true(text.includes('tmux kill-session -t tmusic'))
@@ -216,7 +219,7 @@ test('--dry-run says where each app would go and starts nothing', async (t) => {
     out
       .join('\n')
       .includes(
-        'Would open the tmux session tmusic (200×50): tFx along the top, the others side by side below it.'
+        'Would open the tmux session tmusic (200×50): tFx on the right, the others side by side.'
       )
   )
   t.false(fs.existsSync(deps.lastFile))

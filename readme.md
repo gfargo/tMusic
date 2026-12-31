@@ -43,7 +43,7 @@ tmusic: tDrums, tBass, tSynth and tFx, on one beat
   tFx     installed (/usr/local/bin/tfx)
   MIDI: from every MIDI device, the keys and buttons go to tSynth first, and the device or track buttons switch between tSynth, tDrums and tBass; the pads to tDrums; the knobs and faders to tFx; a fader each for how loud tDrums, tBass and tSynth are, from the left. --midi-keys picks who is first, --midi-pads and --midi-knobs who gets those
 
-Started the tmux session tmusic: tFx along the top, the others side by side below it. The others wait for tDrums to start the beat.
+Started the tmux session tmusic: tFx on the right, the others in 2 rows (2 + 1). The others wait for tDrums to start the beat.
 Ctrl+C in a pane quits that app, and the pane closes with it.
 To end the whole jam: tmusic stop, or tmux kill-session -t tmusic, or the tmux prefix (Ctrl+B unless you moved it) then & in its window.
 Prefix then D leaves the jam playing, and tmux attach -t tmusic comes back to it.
@@ -185,20 +185,30 @@ Add `guide` to any jam, as in `tmusic piano bass guide`, and [tGuide](https://gi
 
 Inside tmux, the jam opens in a new window of the session you're in. Outside it, tmusic starts a session called `tmusic` and shows it in this terminal.
 
-With four or more apps, tFx goes in the corner with a third of the top row, when that fits. One or two apps sit beside it and the rest go below:
+tFx goes in a column on the right, as narrow as it can draw in, and the other apps share the rest:
+
+```text
+┌────────┬────────┬────────┬───────┐
+│ tPiano │ tBass  │ tGuide │       │
+├────────┴───┬────┴────────┤  tFx  │
+│   tSynth   │   tDrums    │       │
+└────────────┴─────────────┴───────┘
+```
+
+When the window is too narrow for that, tFx goes in a strip along the top. If that doesn't fit either, it goes in the top right corner. `--fx-at side`, `--fx-at top` or `--fx-at corner` picks for it. The corner gives tFx about a third of the top row, with one or two apps beside it and the rest below:
 
 ```text
 ┌─────────┬─────────┬─────────┐
 │ tPiano  │  tBass  │   tFx   │
 ├─────────┴────┬────┴─────────┤
-│    tGuide    │    tDrums    │
+│    tSynth    │    tDrums    │
 └──────────────┴──────────────┘
 ```
 
-With fewer, it gets a strip as narrow as it can draw in, on the right or along the top. tmusic picks whichever leaves the other apps the most room, and `--fx-at corner`, `--fx-at side` or `--fx-at top` picks for it. Every pane is at least the size its app needs; when the window is too small for that, tmusic starts nothing and says how big it needs to be:
+Every pane is at least the size its app needs. When the window is too small for that, tmusic starts nothing and says how big it needs to be:
 
 ```text
-This jam needs a window of at least 140×39, so every app has room to draw, and this one is 120×30. Try fewer apps, or --no-fx, or a bigger window (or a smaller font).
+This jam needs a window of at least 101×41, so every app has room to draw, and this one is 120×30. Try fewer apps, or --no-fx, or a bigger window (or a smaller font).
 ```
 
 `--dry-run` shows where each app would go without starting anything:
@@ -206,11 +216,11 @@ This jam needs a window of at least 140×39, so every app has room to draw, and 
 ```text
 $ tmusic band --dry-run
 ...
-Would open the tmux session tmusic (160×47): tFx along the top, the others side by side below it.
-  tDrums     53×28  at 0,19
-  tBass      53×28  at 54,19
-  tSynth     52×28  at 108,19
-  tFx       160×18  at 0,0
+Would open the tmux session tmusic (160×47): tFx on the right, the others in 2 rows (2 + 1).
+  tDrums     51×23  at 0,0
+  tBass      51×23  at 52,0
+  tSynth    103×23  at 0,24
+  tFx        56×47  at 104,0
 ```
 
 ## Leaving
@@ -274,7 +284,7 @@ In a terminal that can open tabs from the command line, `--open` does it for you
 ```text
 --tempo, -t     Tempo for the leader to start the beat at, 40-240
 --no-fx         Leave tFx out (it joins every jam otherwise)
---fx-at         Where tFx goes: auto (default), corner (a third of the top row), side or top
+--fx-at         Where tFx goes: side, top or corner (a third of the top row). auto (default) is the side, or the top when the side doesn't fit
 --midi          MIDI devices for the jam: auto (default: every one), off, or part of a device's name, and maybe parts of it, as in launchkey:keys+pads (--no-midi is the same as off)
 --midi-keys     The app the keys play first: --midi-keys bass (otherwise piano, synth, bass, band, sampler or drums, the first in the jam)
 --midi-pads     The app the drum pads play (otherwise tGuide, tDrums, tSampler or tBand, the first in the jam)

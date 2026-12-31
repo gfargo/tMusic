@@ -52,8 +52,9 @@ ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')
   Options
     --tempo, -t     Tempo for the leader to start the beat at, ${MIN_TEMPO}-${MAX_TEMPO}
     --no-fx         Leave tFx out (it joins every jam otherwise)
-    --fx-at         Where tFx goes: auto (default), corner (a third of the
-                    top row), side or top
+    --fx-at         Where tFx goes: side, top or corner (a third of the top
+                    row). auto (default) is the side, or the top when the
+                    side doesn't fit
     --midi          MIDI devices for the jam: auto (default: every one), off, or
                     part of a device's name, such as --midi launchkey. Add
                     parts to listen to only those: --midi launchkey:keys+pads.
