@@ -10,11 +10,23 @@ export type Box = {
 }
 
 /**
-Where tFx goes: beside the others, above them, or whichever fits better.
+Where tFx goes: beside the others, above them, in the corner with a third of
+the top row, or whichever fits best.
 */
-export type FxPlace = 'auto' | 'side' | 'top'
+export type FxPlace = 'auto' | 'corner' | 'side' | 'top'
 
-export const FX_PLACES: readonly FxPlace[] = ['auto', 'side', 'top']
+export const FX_PLACES: readonly FxPlace[] = ['auto', 'corner', 'side', 'top']
+
+/**
+With this many apps tFx goes in the corner when nobody says and it fits: with
+fewer, the apps are better off in one row beside it.
+*/
+const CORNER_APPS = 4
+
+/**
+The most apps beside tFx in the corner, so that each has a third as well.
+*/
+const BESIDE_CORNER = 2
 
 export type LayoutNode =
   | { readonly box: Box; readonly pane: number }
@@ -29,7 +41,7 @@ export type LayoutNode =
 
 export type Layout = {
   readonly size: Size
-  readonly fxAt: 'side' | 'top' | 'none'
+  readonly fxAt: 'corner' | 'side' | 'top' | 'none'
   /**
   The apps per row of the grid the apps besides tFx are tiled in.
   */
@@ -82,6 +94,10 @@ type Grid = {
   readonly tree: LayoutNode
   readonly boxes: Box[]
   readonly score: number
+  /**
+  TFx's box, when it is in the corner.
+  */
+  readonly corner?: Box
 }
 
 /**
@@ -100,16 +116,21 @@ const tileGrid = (
   apps: readonly App[],
   area: Box,
   counts: readonly number[],
-  firstPane: number
+  cornerWidth?: number
 ): Grid => {
   const heights = evenSplit(area.height, counts.length)
   const boxes: Box[] = []
   const rowNodes: LayoutNode[] = []
   let { y } = area
-  let pane = firstPane
+  let pane = 0
+  let corner: Box | undefined
   for (const [row, count] of counts.entries()) {
     const height = heights[row]!
-    const widths = evenSplit(area.width, count)
+    const hasCorner = row === 0 && cornerWidth !== undefined
+    const widths = evenSplit(
+      hasCorner ? area.width - cornerWidth - 1 : area.width,
+      count
+    )
     let { x } = area
     const cells: LayoutNode[] = []
     for (const width of widths) {
@@ -118,6 +139,11 @@ const tileGrid = (
       cells.push({ box, pane })
       pane++
       x += width + 1
+    }
+
+    if (hasCorner) {
+      corner = { x, y, width: cornerWidth, height }
+      cells.push({ box: corner, pane: apps.length })
     }
 
     const rowBox = { x: area.x, y, width: area.width, height }
@@ -133,7 +159,12 @@ const tileGrid = (
     rowNodes.length === 1
       ? rowNodes[0]!
       : { box: area, split: 'rows', children: rowNodes }
-  return { tree, boxes, score: fitScore(apps, boxes) }
+  return {
+    tree,
+    boxes,
+    score: fitScore(apps, boxes),
+    ...(corner !== undefined && { corner }),
+  }
 }
 
 /**
@@ -160,7 +191,56 @@ type Candidate = {
   readonly counts: number[]
   readonly area: Box
   readonly fxBox?: Box
+  /**
+  How wide tFx is at the end of the first row, in the corner.
+  */
+  readonly cornerWidth?: number
   readonly needed: Size
+}
+
+/**
+The ways to tile the apps with tFx at the end of the first row, about a third
+of the window wide: one or two apps beside it, and the rest below.
+*/
+const cornerCandidates = (
+  size: Size,
+  apps: readonly App[],
+  fx: App
+): Candidate[] => {
+  const result: Candidate[] = []
+  // The rows are all as high as the highest needs.
+  const tallest = Math.max(fx.minRows, ...apps.map(({ minRows }) => minRows))
+  const third = Math.floor((size.columns - 2) / 3)
+  for (
+    let beside = Math.min(BESIDE_CORNER, apps.length);
+    beside >= 1;
+    beside--
+  ) {
+    const first = gridNeeds(apps.slice(0, beside), [beside])
+    const room = size.columns - first.columns - 1
+    const below = apps.slice(beside)
+    const rest =
+      below.length === 0
+        ? [[]]
+        : below.map((_, index) => rowCounts(below.length, index + 1))
+    for (const counts of rest) {
+      const others =
+        counts.length === 0 ? { columns: 0, rows: 0 } : gridNeeds(below, counts)
+      const rows = counts.length + 1
+      result.push({
+        fxAt: 'corner',
+        counts: [beside, ...counts],
+        area: { x: 0, y: 0, width: size.columns, height: size.rows },
+        cornerWidth: Math.max(fx.minColumns, Math.min(third, room)),
+        needed: {
+          columns: Math.max(first.columns + 1 + fx.minColumns, others.columns),
+          rows: rows * tallest + rows - 1,
+        },
+      })
+    }
+  }
+
+  return result
 }
 
 const candidates = (
@@ -169,9 +249,17 @@ const candidates = (
   fx: App | undefined,
   place: FxPlace
 ): Candidate[] => {
+  if (fx !== undefined && place === 'corner') {
+    return cornerCandidates(size, apps, fx)
+  }
+
   const result: Candidate[] = []
-  const places: Array<Layout['fxAt']> =
-    fx === undefined ? ['none'] : place === 'auto' ? ['side', 'top'] : [place]
+  const places: Array<'side' | 'top' | 'none'> =
+    fx === undefined
+      ? ['none']
+      : place === 'side' || place === 'top'
+        ? [place]
+        : ['side', 'top']
   for (let columns = 1; columns <= apps.length; columns++) {
     const counts = rowCounts(apps.length, columns)
     // The same row counts come back for more than one column count.
@@ -233,7 +321,8 @@ Lay the jam out in a window of `size`: tFx (when there is one) in a strip
 as narrow as it can draw in, on the right or along the top, and the other
 apps tiled in the rest, each at least its minimum size. Of the ways that
 fit, the one with the most room for the most cramped app wins, and tFx on
-the side before the top. When none fits, the window nearest this one
+the side before the top. With many apps it goes in the corner instead, with a
+third of the top row, when that fits. When none fits, the window nearest this one
 that would.
 */
 export const planLayout = (
@@ -242,6 +331,13 @@ export const planLayout = (
   fx?: App,
   place: FxPlace = 'auto'
 ): LayoutResult => {
+  if (fx !== undefined && place === 'auto' && apps.length >= CORNER_APPS) {
+    const corner = planLayout(size, apps, fx, 'corner')
+    if (corner.ok) {
+      return corner
+    }
+  }
+
   const all = fx === undefined ? apps : [...apps, fx]
   let best: { layout: Layout; score: number } | undefined
   let smallest: Size | undefined
@@ -258,12 +354,15 @@ export const planLayout = (
       continue
     }
 
-    const grid = tileGrid(apps, candidate.area, candidate.counts, 0)
-    const boxes =
-      candidate.fxBox === undefined
-        ? grid.boxes
-        : [...grid.boxes, candidate.fxBox]
-    // TFx is kept at its minimum on purpose, so only the others' room
+    const grid = tileGrid(
+      apps,
+      candidate.area,
+      candidate.counts,
+      candidate.cornerWidth
+    )
+    const fxBox = grid.corner ?? candidate.fxBox
+    const boxes = fxBox === undefined ? grid.boxes : [...grid.boxes, fxBox]
+    // How big tFx is was settled above, so only the others' room
     // counts towards which way is best.
     const { score } = grid
     if (

@@ -132,6 +132,11 @@ const fxPlaceText = (layout: Layout): string => {
   const tiled =
     rows === 1 ? 'side by side' : `in ${rows} rows (${layout.rows.join(' + ')})`
   switch (layout.fxAt) {
+    case 'corner': {
+      const [beside = 0, ...below] = layout.rows
+      return `tFx at the top right with ${beside === 1 ? 'one app' : `${beside} apps`} beside it${below.length === 0 ? '' : `, the others below${below.length === 1 ? '' : ` in ${below.length} rows (${below.join(' + ')})`}`}`
+    }
+
     case 'side': {
       return `tFx on the right, the others ${tiled}`
     }

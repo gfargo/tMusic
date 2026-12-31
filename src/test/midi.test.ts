@@ -861,3 +861,22 @@ test('parts that leave the knobs and faders out are respected', async (t) => {
   ])
   t.is(readMidiHelp('  --midi  auto:active+active-knobs'), 'mixer')
 })
+
+test('every app at once hears it all, though each would take turns', async (t) => {
+  const active = ['tdrums', 'tbass']
+  const everything = 'keys+pads+knobs+faders+buttons'
+  for (const value of ['auto', 'auto:all']) {
+    // eslint-disable-next-line no-await-in-loop
+    const { commands } = await printed(
+      ['rhythm'],
+      { passThrough: ['--midi', value] },
+      { active, parts: ['tfx'] }
+    )
+    t.deepEqual(commands.slice(0, 2), [
+      `tdrums --sync --midi auto:${everything}`,
+      `tbass --sync --midi auto:${everything}`,
+    ])
+  }
+
+  t.deepEqual(readMidi('launchkey:all'), { device: 'launchkey' })
+})
