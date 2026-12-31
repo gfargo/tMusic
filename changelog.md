@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/gfargo/tMusic/compare/v0.8.0...v0.9.0) (2026-12-31)
+
+
+### 🌟 New Features
+
+* tFx in the corner with a third of the top row ([#32](https://github.com/gfargo/tMusic/issues/32)) ([3dd99f8](https://github.com/gfargo/tMusic/commit/3dd99f82eb3416bc334f54cf4e442f05bfe60a12))
+
 ## [0.8.0](https://github.com/gfargo/tMusic/compare/v0.7.0...v0.8.0) (2026-12-30)
 
 
