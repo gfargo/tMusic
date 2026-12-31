@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/gfargo/tMusic/compare/v0.9.0...v0.10.0) (2026-12-31)
+
+
+### 🌟 New Features
+
+* tFx goes on the side whenever it fits ([#34](https://github.com/gfargo/tMusic/issues/34)) ([e0cfb02](https://github.com/gfargo/tMusic/commit/e0cfb02cb7abaee57aa4e5b4dd333108a7c4d2fa))
+
 ## [0.9.0](https://github.com/gfargo/tMusic/compare/v0.8.0...v0.9.0) (2026-12-31)
 
 
