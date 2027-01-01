@@ -44,6 +44,7 @@ import {
   plainText,
   sourceLines,
 } from './plain.js'
+import { olderLines, type FoundApp } from './older.js'
 import { SESSION, TmuxError, type Tmux } from './tmux.js'
 
 /**
@@ -112,6 +113,16 @@ export type JamDeps = {
   What an app takes in `--midi`, from the app itself.
   */
   readonly askMidi: AskMidi
+  /**
+  The installed app a jam runs, when it is one. Without this, none is called
+  too old.
+  */
+  readonly findInstalled?: (app: App) => FoundApp | undefined
+  /**
+  Something to say again once the jam is over or left, as tmux covers what was
+  said before it.
+  */
+  readonly sayAfter?: (text: string) => void
   readonly platform: NodeJS.Platform
   /**
   Run a command to the end, for opening tabs.
@@ -482,6 +493,14 @@ export const startJam = async (
     which: deps.which,
   })
   const leader = commands.find((command) => command.leads)
+  const older = olderLines(
+    commands.map(({ app }) => app),
+    (app) => deps.findInstalled?.(app)
+  )
+  for (const line of older) {
+    deps.sayAfter?.(line)
+  }
+
   deps.out(
     [
       `tmusic: ${appNames(commands)}${leader === undefined ? '' : ', on one beat'}`,
@@ -489,6 +508,7 @@ export const startJam = async (
       ...midiLines(lineup, midiPlan, midi, support),
       ...(key === undefined ? [] : [`  Key: ${keyLine(key)}`]),
       ...notes.map((note) => `  (${note})`),
+      ...older.map((line) => `  (${line})`),
       ...(tempo !== undefined && leader === undefined
         ? [`  (no app here takes a tempo, so ${tempo} BPM goes unused)`]
         : []),
