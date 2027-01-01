@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/gfargo/tMusic/compare/v0.10.0...v0.11.0) (2027-01-01)
+
+
+### 🌟 New Features
+
+* play two of one app by naming it twice ([#36](https://github.com/gfargo/tMusic/issues/36)) ([91951b6](https://github.com/gfargo/tMusic/commit/91951b6625caa21a8583db1518faff94745d1c9f))
+
 ## [0.10.0](https://github.com/gfargo/tMusic/compare/v0.9.0...v0.10.0) (2026-12-31)
 
 
