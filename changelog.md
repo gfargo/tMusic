@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/gfargo/tMusic/compare/v0.11.0...v0.11.1) (2027-01-01)
+
+
+### 🐞 Bug Fixes
+
+* speak only of updates to the apps a jam ran ([#38](https://github.com/gfargo/tMusic/issues/38)) ([223ae8d](https://github.com/gfargo/tMusic/commit/223ae8dfc8a01c24855ab416a30acf0918724c4a))
+
 ## [0.11.0](https://github.com/gfargo/tMusic/compare/v0.10.0...v0.11.0) (2027-01-01)
 
 
