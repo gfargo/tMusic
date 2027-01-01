@@ -129,6 +129,9 @@ const openJam = async (name, index, words, count) => {
     ...words,
     '--tempo',
     TEMPO,
+    // A controller that is plugged in is left alone.
+    '--midi',
+    'off',
     '--',
     '--stream',
     player,
@@ -282,7 +285,7 @@ const write = (file, text) => {
 }
 
 // The band preset, playing: tDrums leads, tBass and tSynth follow it, and
-// tFx takes every app's send along the top.
+// tFx takes every app's send at the side.
 const band = async (index) => {
   const jam = await openJam('band', index, ['band'], 4)
   try {

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'ava'
 import {
+  copiesThatRun,
   installedCopies,
   outdatedOf,
   updateCommandLine,
@@ -106,6 +107,14 @@ test('finds every copy on PATH, and leaves out ones run from source', (t) => {
     [
       ['tBass', path.join(root, 'a')],
       ['tBass', path.join(root, 'b')],
+      ['tmusic', path.join(root, 'b')],
+    ]
+  )
+  // After a jam, only those it ran are spoken of.
+  t.deepEqual(
+    copiesThatRun(found).map(({ title, prefix }) => [title, prefix]),
+    [
+      ['tBass', path.join(root, 'a')],
       ['tmusic', path.join(root, 'b')],
     ]
   )

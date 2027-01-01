@@ -6,7 +6,7 @@
 
 Start the tMusic terminal apps together, in time.
 
-![tmusic band: tFx along the top showing its effect meters, and below it tDrums, tBass and tSynth side by side, all at 110 BPM. tDrums plays a step pattern and reads "sync: leading", tBass plays its bass line and reads "sync: following tdrums", tSynth has a note lit on its keyboard, and tFx follows tdrums too](media/tmusic-band.gif)
+![tmusic band: tDrums and tBass side by side with tSynth below them, and tFx down the right showing each app's level, all at 110 BPM. tDrums plays a step pattern and reads "sync: leading", tBass plays its bass line and reads "sync: following tdrums", tSynth has a note lit on its keyboard, and tFx follows tdrums too](media/tmusic-band.gif)
 
 `tmusic band` opens one tmux window with a pane for [tDrums](https://github.com/gfargo/tDrums), [tBass](https://github.com/gfargo/tBass), [tSynth](https://github.com/gfargo/tSynth) and [tFx](https://github.com/gfargo/tFx). Each app starts with `--sync`, so they all play on one beat, and each one sends its sound through tFx's reverb and echo.
 
