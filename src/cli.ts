@@ -20,6 +20,7 @@ import {
 import type { FxPlace } from './layout.js'
 import { lastJamPath } from './last.js'
 import { SESSION, systemTmux, Tmux } from './tmux.js'
+import { findInstalled } from './older.js'
 import { systemUpdateDeps, updateCommandLine, watchUpdates } from './updates.js'
 import { jamKey, keyCommand } from './key.js'
 import { lightsCommand } from './lights.js'
@@ -180,6 +181,8 @@ const prepareSync = async (): Promise<'free' | 'playing'> => {
 const socketName = process.env['TMUSIC_TMUX_SOCKET'] ?? ''
 const socket = socketName === '' ? undefined : socketName
 
+const afterwards: string[] = []
+
 const deps: JamDeps = {
   out(text) {
     console.log(text)
@@ -203,6 +206,10 @@ const deps: JamDeps = {
   keptKey: jamKey(undefined),
   prepareSync,
   askMidi,
+  findInstalled: (app) => findInstalled(app, whichOnPath()),
+  sayAfter(text) {
+    afterwards.push(text)
+  },
   platform: process.platform,
   runCommand: (argv) =>
     spawnSync(argv[0]!, argv.slice(1), { stdio: 'inherit' }).status ?? 1,
@@ -248,6 +255,10 @@ const play = async (start: () => Promise<ExitCode>): Promise<ExitCode> => {
 
   const sayUpdates = watchUpdates(deps.out)
   const status = await start()
+  for (const text of afterwards) {
+    deps.out(text)
+  }
+
   sayUpdates()
   return status
 }

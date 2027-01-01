@@ -252,6 +252,12 @@ You don't have to remember to look. As a jam starts, tmusic asks npm in the back
 Updates: tBass 0.19.1 (you have 0.19.0). Run tmusic update
 ```
 
+An older app still starts in a jam, but leaves out what it doesn't know yet. tmusic says so as the jam starts, and again when it ends:
+
+```
+tDrums 0.33.0 is too old to share levels with tFx. Run tmusic update
+```
+
 An app you run on its own says the same for itself once a day, and prints how to update when you quit. Nothing updates by itself, and npm only gets a plain request for each package's version. Offline, in CI and with `npx`, nothing is said. `tmusic update off` stops the looking for tmusic and every app, and `tmusic update on` brings it back; `TSOUNDKIT_UPDATES=off` does it for one run.
 
 ## Without tmux
