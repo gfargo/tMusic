@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/gfargo/tMusic/compare/v0.11.1...v0.12.0) (2027-01-01)
+
+
+### 🌟 New Features
+
+* say when an app is too old for what the jam does ([#40](https://github.com/gfargo/tMusic/issues/40)) ([efe575a](https://github.com/gfargo/tMusic/commit/efe575a282a263de80414df4410a424e95f3455a))
+
 ## [0.11.1](https://github.com/gfargo/tMusic/compare/v0.11.0...v0.11.1) (2027-01-01)
 
 
