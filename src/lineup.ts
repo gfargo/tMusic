@@ -1,4 +1,12 @@
-import { APPS, FX_NAME, findApp, type App } from './apps.js'
+import {
+  APPS,
+  canRepeat,
+  FX_NAME,
+  findApp,
+  firstOf,
+  MOST_COPIES,
+  type App,
+} from './apps.js'
 
 export type Preset = {
   readonly name: string
@@ -112,7 +120,8 @@ export const suggestion = (word: string): string | undefined => {
 
 /**
 Read the words naming a jam: apps (`drums`, `tdrums`) and presets (`band`),
-in any mix. An app named twice plays once. tFx is added at the end unless
+in any mix. An app typed twice plays twice, and one that a preset has already
+plays once. tFx is added at the end unless
 `fx` is false; naming `fx` adds it even then.
 */
 export const readLineup = (
@@ -121,6 +130,7 @@ export const readLineup = (
 ): LineupResult => {
   const names: string[] = []
   const notes: string[] = []
+  const typed = new Map<App, number>()
   for (const word of words) {
     const preset = findPreset(word)
     const found = preset === undefined ? findApp(word) : undefined
@@ -135,9 +145,29 @@ export const readLineup = (
       }
     }
 
-    for (const name of preset?.apps ?? [found!.name]) {
+    const named = found === undefined ? undefined : firstOf(found)
+    const times = named === undefined ? 0 : (typed.get(named) ?? 0) + 1
+    if (named !== undefined) {
+      typed.set(named, times)
+    }
+
+    if (named !== undefined && times > 1 && canRepeat(named)) {
+      if (times > MOST_COPIES) {
+        return {
+          ok: false,
+          problem: `A jam has room for ${MOST_COPIES} of ${named.title} at most.`,
+        }
+      }
+
+      names.push(`${named.name}-${times}`)
+      continue
+    }
+
+    for (const name of preset?.apps ?? [named!.name]) {
       if (names.includes(name)) {
-        notes.push(`${name} is in the jam once already`)
+        notes.push(
+          `${name} is in the jam once already${named !== undefined && canRepeat(named) ? `; type ${appWord(name)} twice for two` : ''}`
+        )
       } else {
         names.push(name)
       }

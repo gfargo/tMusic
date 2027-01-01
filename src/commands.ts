@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { COPY_VARIABLE } from '@gfargo/tsoundkit/copies'
 import { FADER, FIRST_APP } from '@gfargo/tsoundkit/jam'
 import { KEY_VARIABLE } from '@gfargo/tsoundkit/scales'
 import type { App } from './apps.js'
@@ -147,7 +148,11 @@ export const appCommands = (
     ]
     const fader = mixer.indexOf(app) + 1
     const before = [
-      ...(app === playsFirst ? [`${FIRST_APP}=${app.bin}`] : []),
+      // The first takes the first number by itself.
+      ...(app.copy > 1 ? [`${COPY_VARIABLE}=${app.copy}`] : []),
+      ...(app === playsFirst
+        ? [`${FIRST_APP}=${app.bin}${app.copy > 1 ? `-${app.copy}` : ''}`]
+        : []),
       // The first is every app's own when nobody says.
       ...(fader > 1 ? [`${FADER}=${fader}`] : []),
       ...(key === undefined ? [] : [`${KEY_VARIABLE}=${key}`]),

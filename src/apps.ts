@@ -8,9 +8,14 @@ that, the app shows a note asking for more room instead of itself.
 */
 export type App = {
   /**
-  The short name typed on the command line: `drums`.
+  The short name typed on the command line: `drums`, or `drums-2` for the
+  second of two.
   */
   readonly name: string
+  /**
+  Which one of its kind it is, from 1.
+  */
+  readonly copy: number
   /**
   The command the package installs: `tdrums`.
   */
@@ -58,6 +63,7 @@ const app = (
   }
 ): App => ({
   name,
+  copy: 1,
   bin: `t${name}`,
   packageName: `@gfargo/t${name}`,
   title,
@@ -110,13 +116,59 @@ The app that plays its chords on another one.
 export const GUIDE_NAME = 'guide'
 
 /**
+The most of one app in a jam, as tSoundKit numbers them.
+*/
+export const MOST_COPIES = 9
+
+/**
+Whether a jam can have two of an app. There is one tFx for everyone, and a
+second tGuide would say the same as the first.
+*/
+export const canRepeat = ({ name }: App): boolean =>
+  name !== FX_NAME && name !== GUIDE_NAME
+
+const copies = new Map<string, App>()
+
+/**
+The second of an app, the third and so on: the same one each time it is asked
+for, as apps are told apart by which object they are.
+*/
+const copyOf = (first: App, copy: number): App => {
+  const name = `${first.name}-${copy}`
+  const made = copies.get(name) ?? {
+    ...first,
+    name,
+    copy,
+    title: `${first.title} ${copy}`,
+  }
+  copies.set(name, made)
+  return made
+}
+
+/**
 The app a word names: its short name (`drums`), its command (`tdrums`), its
-title in any case (`tDrums`) or its package (`@gfargo/tdrums`).
+title in any case (`tDrums`) or its package (`@gfargo/tdrums`). `drums-2` is
+the second tDrums.
 */
 export const findApp = (word: string): App | undefined => {
-  const typed = word.toLowerCase().replace(/^@gfargo\//v, '')
-  return APPS.find((each) => each.name === typed || each.bin === typed)
+  const { typed = '', number } =
+    /^(?:@gfargo\/)?(?<typed>.*?)(?:-(?<number>[1-9]))?$/v.exec(
+      word.toLowerCase()
+    )?.groups ?? {}
+  const first = APPS.find((each) => each.name === typed || each.bin === typed)
+  const copy = Number(number ?? 1)
+  return first === undefined || copy === 1
+    ? first
+    : canRepeat(first)
+      ? copyOf(first, copy)
+      : undefined
 }
+
+/**
+The first of its kind: tDrums for the second tDrums.
+*/
+export const firstOf = (one: App): App =>
+  APPS.find(({ bin }) => bin === one.bin) ?? one
 
 export const appNamed = (name: string): App => {
   const found = findApp(name)
