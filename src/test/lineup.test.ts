@@ -74,7 +74,43 @@ test('presets and apps mix, in order, and an app plays once', (t) => {
     jamApps(read.lineup).map((app) => app.name),
     ['drums', 'sampler', 'bass', 'fx']
   )
-  t.deepEqual(read.notes, ['drums is in the jam once already'])
+  t.deepEqual(read.notes, [
+    'drums is in the jam once already; type drums twice for two',
+  ])
+})
+
+test('an app typed twice plays twice, but for tFx and tGuide', (t) => {
+  const played = (words: string[]) => {
+    const read = readLineup(words)
+    return read.ok ? jamApps(read.lineup).map((app) => app.name) : read.problem
+  }
+
+  t.deepEqual(played(['drums', 'piano', 'tPiano', 'piano']), [
+    'drums',
+    'piano',
+    'piano-2',
+    'piano-3',
+    'fx',
+  ])
+  // As the last jam is kept, and as anyone may type it.
+  t.deepEqual(played(['piano', 'piano-2']), ['piano', 'piano-2', 'fx'])
+  t.deepEqual(played(['piano-2']), ['piano', 'fx'])
+  t.deepEqual(played(['tband', 'tband']), ['band', 'band-2', 'fx'])
+  t.deepEqual(played(['piano', 'guide', 'guide', 'fx', 'fx']), [
+    'piano',
+    'guide',
+    'fx',
+  ])
+  t.is(
+    played(Array.from({ length: 10 }, () => 'bass')) as string,
+    'A jam has room for 9 of tBass at most.'
+  )
+  const second = findApp('tpiano-2')!
+  t.is(second, findApp('piano-2')!)
+  t.is(second.title, 'tPiano 2')
+  t.is(second.bin, 'tpiano')
+  t.is(findApp('fx-2'), undefined)
+  t.is(findApp('piano-1'), findApp('piano'))
 })
 
 test('a name that is neither app nor preset says what was meant', (t) => {

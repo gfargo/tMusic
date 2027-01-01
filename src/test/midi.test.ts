@@ -814,6 +814,22 @@ test('without tFx the knobs go with the keys, and each app has a fader', async (
   ])
 })
 
+test('two of one app take turns and have a fader each, and either can be first', async (t) => {
+  const { values, midi } = await mixing(['piano', 'piano'], { fx: false })
+  t.deepEqual(values, [
+    'tpiano auto:pads+faders+active+active-knobs',
+    'TSOUNDKIT_COPY=2 TSOUNDKIT_FADER=2 tpiano auto:faders+active+active-knobs',
+  ])
+  t.regex(midi[0]!, /switch between tPiano and tPiano 2/v)
+  const second = await mixing(['piano', 'piano'], { midiKeys: 'piano-2' })
+  t.is(
+    second.values[1],
+    'TSOUNDKIT_COPY=2 TSOUNDKIT_ACTIVE=tpiano-2 TSOUNDKIT_FADER=2 tpiano auto:pads+faders+active'
+  )
+  const first = await mixing(['piano', 'piano'], { midiKeys: 'piano' })
+  t.notRegex(first.values.join(' '), /ACTIVE/v)
+})
+
 test('tFx keeps the knobs, and the faders are still a mixer', async (t) => {
   const { values } = await mixing(['band'])
   t.deepEqual(values, [

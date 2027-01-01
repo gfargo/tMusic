@@ -53,7 +53,9 @@ Prefix then D leaves the jam playing, and tmux attach -t tmusic comes back to it
 
 ![tmusic list: the presets (band, rhythm, keys, beats, live, learn) with the apps in each, then the apps with their commands, the smallest pane each one draws in, and what each one is for](media/tmusic-list.svg)
 
-Name apps by their short name (`drums`), their command (`tdrums`) or their package (`@gfargo/tdrums`), and mix them with presets: `tmusic beats bass`. An app named twice plays once. `tmusic list` shows them all.
+Name apps by their short name (`drums`), their command (`tdrums`) or their package (`@gfargo/tdrums`), and mix them with presets: `tmusic beats bass`. `tmusic list` shows them all.
+
+Name an app twice to play two of it: `tmusic drums piano piano` opens tPiano and tPiano 2. Each keeps its own loop or patterns, and has its own fader, its own row in tFx and its own turn at the controller. `piano-2` names the second one, as in `--midi-keys piano-2`. There's only ever one tFx and one tGuide, and an app that a preset already has still plays once.
 
 | App       | Runs                                               | Smallest pane |
 | --------- | -------------------------------------------------- | ------------- |

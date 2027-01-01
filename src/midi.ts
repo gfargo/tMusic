@@ -1,6 +1,13 @@
 import { spawn } from 'node:child_process'
 import { andList } from '@gfargo/tsoundkit/help-text'
-import { findApp, FX_NAME, GUIDE_NAME, type App } from './apps.js'
+import {
+  findApp,
+  firstOf,
+  FX_NAME,
+  GUIDE_NAME,
+  MOST_COPIES,
+  type App,
+} from './apps.js'
 import { jamApps, type Lineup } from './lineup.js'
 
 /**
@@ -769,13 +776,14 @@ export const midiForPicks = (
 
 /**
 The app to tell that it's played first, or nothing when the apps would settle
-on it themselves: they go by the same order as `KEYS_ORDER`.
+on it themselves: they go by the same order as `KEYS_ORDER`, and the first of
+two before the second.
 */
 export const firstToPlay = ({ turns }: MidiPlan): App | undefined => {
   const [first] = turns
-  const usual = turns.toSorted(
-    (a, b) => KEYS_ORDER.indexOf(a.name) - KEYS_ORDER.indexOf(b.name)
-  )[0]
+  const place = (app: App): number =>
+    KEYS_ORDER.indexOf(firstOf(app).name) * (MOST_COPIES + 1) + app.copy
+  const usual = turns.toSorted((a, b) => place(a) - place(b))[0]
   return first === usual ? undefined : first
 }
 

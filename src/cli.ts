@@ -44,7 +44,9 @@ const help = `
   Apps
     drums, piano, bass, band, sampler, synth and fx, or their commands
     (tdrums, tpiano, ...). Each runs its installed command if it's on your
-    PATH, otherwise the latest version with npx.
+    PATH, otherwise the latest version with npx. Name one twice to play two
+    of it: tmusic drums piano piano has tPiano and tPiano 2, each with its
+    own loop, fader and row in tFx. --midi-keys piano-2 picks the second.
 
   Presets
 ${PRESETS.map((preset) => `    ${preset.name.padEnd(8)}${preset.apps.join(' + ')} + fx`).join('\n')}
