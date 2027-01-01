@@ -61,6 +61,16 @@ export const installedCopies = (
   return copies
 }
 
+/**
+The copies a jam runs: the first of each on PATH. Another version of Node can
+have older ones, which only `tmusic update` speaks of.
+*/
+export const copiesThatRun = (copies: readonly Copy[]): Copy[] =>
+  copies.filter(
+    ({ name }, index) =>
+      copies.findIndex((other) => other.name === name) === index
+  )
+
 export type Outdated = Copy & { readonly live: string }
 
 export const outdatedOf = (
@@ -110,7 +120,7 @@ export const watchUpdates = (
     return () => undefined
   }
 
-  const copies = installedCopies(environment)
+  const copies = copiesThatRun(installedCopies(environment))
   const names = namesOf(copies)
   if (names.length === 0) {
     return () => undefined

@@ -46,5 +46,7 @@ export const tempoProblem = (tempo: string): string | undefined => {
     value >= MIN_TEMPO &&
     value <= MAX_TEMPO
     ? undefined
-    : `--tempo must be a number from ${MIN_TEMPO} to ${MAX_TEMPO}, not ${tempo}`
+    : `--tempo must be a number from ${MIN_TEMPO} to ${MAX_TEMPO}` +
+        // What was typed is lost by then when it isn't a number.
+        (Number.isNaN(value) ? '' : `, not ${tempo}`)
 }
